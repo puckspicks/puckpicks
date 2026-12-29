@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PuckPicks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* layout: single phone column, sticky header, pick slip above a fixed 5-tab bar */
+:root{color-scheme:dark;--bg:#0a0b0d;--card:#15171b;--card2:#1e2126;--line:#2b2f36;--fg:#f4f6f5;--mut:#9299a3;--neon:#2cff77;--neonDim:#0f3a22;--red:#ff5468;--amber:#ffc44d;
+--disp:'Barlow Condensed','Arial Narrow',sans-serif;--body:'Barlow',system-ui,sans-serif}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--fg);font:500 15px/1.35 var(--body);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:20;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;padding-block:10px}
+.logo{font:800 27px var(--disp);letter-spacing:.01em;font-style:italic}.logo b{color:var(--neon)}
+.bal{background:var(--card2);border-radius:99px;padding:5px 12px;font-weight:700}.bal i{font-style:normal;color:var(--neon)}
+.demo{font-size:12px;color:var(--amber);padding-block:0 8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.speed{display:flex;background:var(--card2);border-radius:8px;flex:none}
+.speed button{padding:3px 10px;border-radius:8px;color:var(--mut);font-weight:700}.speed button.on{background:var(--neon);color:#04130a}
+main{padding-block:12px 170px;display:flex;flex-direction:column;gap:12px}
+h2{font:800 22px var(--disp);text-transform:uppercase;letter-spacing:.02em;margin:10px 0 0}
+.mut{color:var(--mut)}.small{font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.row{display:flex;align-items:center;gap:10px;min-width:0}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+.stack{display:flex;flex-direction:column;gap:10px}
+.badge{display:inline-grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;font:800 13px var(--disp);color:#fff;background:var(--c);border:2px solid var(--c2)}
+.badge.s{width:22px;height:22px;font-size:9px;border-width:1px}
+.ava{position:relative;width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 20px var(--disp);background:linear-gradient(160deg,var(--c),#101216 85%);border:2px solid var(--line)}
+.ava .badge{position:absolute;right:-6px;bottom:-4px}
+.pill{font:700 12px var(--disp);letter-spacing:.06em;padding:2px 8px;border-radius:6px;background:var(--card2);color:var(--mut);text-transform:uppercase;white-space:nowrap}
+.pill.live{background:var(--red);color:#fff}.pill.hit,.pill.win{background:var(--neon);color:#04130a}.pill.miss,.pill.loss{background:#3b151b;color:var(--red)}
+.pill.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;margin-right:5px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.2}}
+.team{display:flex;align-items:center;gap:8px;font:700 18px var(--disp)}
+.sc{font:800 30px var(--disp);margin-left:auto}
+.hero{border-color:var(--neon);box-shadow:0 0 28px #2cff7722;background:linear-gradient(150deg,#12261a,var(--card) 60%)}
+.hero .tag{font:800 15px var(--disp);color:var(--neon);letter-spacing:.1em}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
+.chips button{flex:none;background:var(--card2);border-radius:99px;padding:7px 14px;font-weight:600}
+.chips button.on{background:var(--neon);color:#04130a;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.prop{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:center;display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:3px}
+.prop.sel{border-color:var(--neon);box-shadow:0 0 0 1px var(--neon)}
+.prop .nm{font:700 17px var(--disp);padding:4px 6px 0}
+.prop .ln{font:800 32px var(--disp);line-height:1;margin-top:4px}
+.hl{display:grid;grid-template-columns:1fr 1fr;width:100%;border-top:1px solid var(--line);margin-top:8px}
+.hl button{padding:10px 0;font-weight:700;color:var(--mut)}.hl button+button{border-left:1px solid var(--line)}
+.hl button.on{background:var(--neon);color:#04130a}
+.bar{height:12px;background:#2a2e35;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#12b852,var(--neon));box-shadow:0 0 12px #2cff77aa;transition:width .8s cubic-bezier(.3,1.4,.5,1)}
+.bar.miss span{background:var(--red);box-shadow:none}
+.bar.hit span{background:var(--neon);box-shadow:0 0 16px var(--neon)}
+.leg{padding-block:10px;border-top:1px solid var(--line)}.leg .nm{font:700 18px var(--disp)}
+.cur{font:800 24px var(--disp);text-align:right;line-height:1}.cur.hit{color:var(--neon)}.cur.miss{color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{color:var(--mut);font-weight:600;text-align:right}td{text-align:right;padding:5px 0;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stats b{display:block;font:800 26px var(--disp)}
+.btn{background:var(--neon);color:#04130a;font:800 19px var(--disp);letter-spacing:.04em;text-transform:uppercase;border-radius:12px;padding:12px;width:100%}
+.btn:disabled{background:var(--card2);color:var(--mut);cursor:default}
+.btn.ghost{background:var(--card2);color:var(--fg)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#101215;border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11.5px;color:var(--mut)}
+nav button.on{color:var(--neon)}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.slipbar,.sheet{position:fixed;left:0;right:0;margin:0 auto;max-width:560px;z-index:25}
+.slipbar{bottom:calc(60px + env(safe-area-inset-bottom,0px));padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.shade{position:fixed;inset:0;background:#000a;z-index:24}
+.sheet{bottom:0;max-height:85%;overflow-y:auto;background:var(--card);border-radius:20px 20px 0 0;border-top:2px solid var(--neon);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+input{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%;font-weight:700}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;max-width:420px;top:calc(64px + env(safe-area-inset-top,0px));background:var(--neon);color:#04130a;font-weight:700;border-radius:12px;padding:11px 14px;z-index:40}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+img.ava,.ava{width:52px;height:52px;object-fit:cover;background:var(--card2)}.ph{display:inline-grid;place-items:center;border-radius:50%;font:800 14px var(--disp)}
+.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.team{margin-top:8px}
+</style>
+<style>body{margin:0}</style></head><body>
+<header><div class="wrap" id="head"></div></header><main class="wrap" id="main"></main><div id="over"></div><nav><div id="nav"></div></nav>
+<script>
+const API='https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/';
+const STATS={g:'Goals',a:'Assists',pts:'Points',sog:'Shots on Goal',blk:'Blocked Shots',sv:'Saves',ga:'Goals Against',ppp:'Power Play Points'};
+const DEF={g:.5,a:.5,pts:.5,sog:2.5,blk:1.5,sv:25.5,ga:2.5,ppp:.5},PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
+const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const ymd=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const label=s=>new Date(+s.slice(0,4),s.slice(4,6)-1,+s.slice(6)).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+let S={bal:1000,entries:[],n:0};
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.entries))S=x}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let view='home',date=day(0),stat='pts',gf=null,q='',slip=[],sheet=false,stake=20,etab='open',openG=null,err='',updated='',toastT,busy=false,again=false;
+const boards={},games={},sums={},rosters={};
+
+async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error('ESPN answered '+r.status);return r.json()}
+function parseGame(e){const c=e.competitions?.[0];if(!c)return null;const st=e.status||c.status||{};
+ const side=h=>{const x=c.competitors.find(y=>y.homeAway===h),t=x.team;return{id:t.id,ab:t.abbreviation,name:t.shortDisplayName||t.displayName,logo:t.logo||t.logos?.[0]?.href,score:+x.score||0}};
+ return{id:String(e.id),start:e.date,state:st.type?.state||'pre',done:!!st.type?.completed,off:/POSTPONED|CANCEL/i.test(st.type?.name||''),detail:st.type?.shortDetail||'',t:[side('away'),side('home')]}}
+async function loadBoard(d){const j=await get('scoreboard?dates='+d);const l=(j.events||[]).map(parseGame).filter(Boolean);l.forEach(g=>games[g.id]=g);boards[d]=l}
+
+/* box score -> {athleteId:{...stats}} */
+function parseSummary(j){const out={};
+ (j.boxscore?.players||[]).forEach(tm=>(tm.statistics||[]).forEach(gr=>{
+  const keys=(gr.keys||[]).map(k=>String(k).toLowerCase()),labs=(gr.labels||gr.names||[]).map(k=>String(k).toUpperCase());
+  (gr.athletes||[]).forEach(a=>{const at=a.athlete;if(!at||!(a.stats||[]).length)return;
+   const f=(key,lab)=>{let i=keys.indexOf(key.toLowerCase());if(i<0)i=labs.indexOf(lab);const v=i<0?NaN:parseFloat(a.stats[i]);return Number.isFinite(v)?v:null};
+   const goalie=/goal/i.test(gr.name||'')||at.position?.abbreviation==='G';
+   const o=out[at.id]||(out[at.id]={id:String(at.id),name:at.displayName,team:tm.team?.abbreviation,pos:at.position?.abbreviation||(goalie?'G':''),img:at.headshot?.href,goalie});
+   const set=(k,v)=>{if(v!=null)o[k]=v};
+   if(goalie){set('sv',f('saves','SV'));set('ga',f('goalsAgainst','GA'))}
+   /* on ESPN, "S" is shots on goal; "SOG" there means shootout goals */
+   else{set('g',f('goals','G'));set('a',f('assists','A'));set('sog',f('shotsTotal','S'));set('blk',f('blockedShots','BS'))}
+  })}));
+ /* power play points come from the play list; left blank if ESPN does not mark strength */
+ const plays=j.plays||[];
+ if(plays.some(p=>p.strength)){const pp={};plays.filter(p=>p.scoringPlay&&/power|^pp/i.test((p.strength?.abbreviation||'')+' '+(p.strength?.text||''))&&p.period?.type!=='shootout')
+  .forEach(p=>(p.participants||[]).forEach(x=>{if(/scor|assist/i.test(x.type||x.playerType||'')){const id=x.athlete?.id;if(id)pp[id]=(pp[id]||0)+1}}));
+  Object.values(out).forEach(o=>{if(!o.goalie)o.ppp=pp[o.id]||0})}
+ return out}
+async function loadSum(id){const j=await get('summary?event='+id);const c=j.header?.competitions?.[0];
+ if(c){const g=parseGame({id,date:c.date,competitions:[{competitors:c.competitors}],status:c.status});if(g&&g.t[0].ab){const old=games[id];if(old)g.t.forEach((t,i)=>{t.name=t.name||old.t[i].name;t.logo=t.logo||old.t[i].logo});if(c.status?.type)games[id]=g}}
+ sums[id]={p:parseSummary(j),final:games[id]?.done}}
+async function loadRoster(tid){if(rosters[tid])return;const j=await get('teams/'+tid+'/roster');
+ rosters[tid]=(j.athletes||[]).flatMap(x=>x.items||[x]).map(a=>({id:String(a.id),name:a.displayName,pos:a.position?.abbreviation||'',img:a.headshot?.href,goalie:a.position?.abbreviation==='G'}))}
+
+async function refresh(){if(busy){again=true;return}busy=true;
+ try{await Promise.all([...new Set([date,day(0),day(1)])].map(loadBoard));
+  const need=new Set();const open=S.entries.filter(e=>e.status==='open').flatMap(e=>e.legs);
+  open.forEach(l=>{const g=games[l.gid];if((!g||g.state!=='pre')&&!sums[l.gid]?.final)need.add(l.gid)});
+  [...(boards[day(0)]||[]),...(boards[date]||[])].forEach(g=>{if(g.state==='in'||(g.id===openG&&g.state==='post'&&!sums[g.id]?.final))need.add(g.id)});
+  const res=await Promise.allSettled([...need].map(loadSum));
+  err=res.some(r=>r.status==='rejected')?'Some player stats did not load. Retrying.':'';
+  if(view==='picks'){const g=pickGame();if(g)await Promise.all(g.t.map(t=>loadRoster(t.id)))}
+  updated=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});settle()}
+ catch(e){err='Could not load from ESPN ('+e.message+').'}
+ busy=false;render();if(again){again=false;refresh()}}
+
+const val=(l)=>{const p=sums[l.gid]?.p[l.aid];if(!p)return l.last??null;if(l.k==='pts')return p.g==null||p.a==null?null:p.g+p.a;return p[l.k]??null};
+function legState(l){if(l.res&&l.locked)return{v:l.last,res:l.res,g:games[l.gid]};
+ const g=games[l.gid],v=val(l);let res=null;
+ if(g?.off)res='void';else if(v!=null&&v>l.line)res=l.dir==='H'?'hit':'miss';
+ else if(g?.done&&sums[l.gid]?.final){res=!sums[l.gid].p[l.aid]?'void':v==null?null:l.dir==='H'?'miss':'hit'}
+ return{v,res,g}}
+function settle(){S.entries.filter(e=>e.status==='open').forEach(e=>{
+ const r=e.legs.map(l=>{const x=legState(l);l.last=x.v;const g=games[l.gid];if(g){l.when=g.detail;if(g.off||(g.done&&sums[l.gid]?.final&&x.res)){l.res=x.res;l.locked=true}}return x});
+ /* wait for final stats before closing, so late stat corrections count */
+ if(!e.legs.every(l=>l.locked))return;
+ if(r.some(x=>x.res==='void')){e.status='void';e.pay=e.amt}else if(r.every(x=>x.res==='hit')){e.status='win';e.pay=e.amt*PAY[e.legs.length];toast('Entry won: +'+fmt(e.pay)+' credits')}else{e.status='loss';e.pay=0}
+ S.bal+=e.pay});save()}
+
+const img=(src,cls,alt)=>url(src)?`<img class="${cls}" src="${url(src)}" alt="${esc(alt)}">`:`<span class="${cls} ph">${esc(alt.split(' ').map(x=>x[0]).join('').slice(0,3))}</span>`;
+const clock=g=>g.state==='pre'&&!g.off?new Date(g.start).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):esc(g.detail);
+const pill=g=>`<span class="pill ${g.state==='in'?'live':''}">${g.off?'Postponed':g.state==='in'?'Live':g.state==='post'?'Final':'Upcoming'}</span>`;
+function gameCard(g,extra='',cls=''){return`<button class="card ${cls}" data-a="game" data-v="${g.id}" data-k="g${g.id}" style="text-align:left;width:100%">
+ <div class="row between">${pill(g)}<span class="small mut">${clock(g)}</span></div>
+ ${g.t.map(t=>`<div class="team">${img(t.logo,'logo-t',t.ab)}<span>${esc(t.name)}</span><span class="sc">${g.state==='pre'?'–':t.score}</span></div>`).join('')}${extra}</button>`}
+const wild=g=>g.t.some(t=>t.ab==='MIN');
+const heat=g=>{const d=Math.abs(g.t[0].score-g.t[1].score),tot=g.t[0].score+g.t[1].score;return(g.state==='in'?40+Math.max(0,3-d)*8+tot*3:g.state==='pre'?20:tot*2-d)+(wild(g)?14:0)};
+const why=g=>[wild(g)&&'Minnesota Wild game',g.state!=='pre'&&Math.abs(g.t[0].score-g.t[1].score)<=1&&'One-goal margin or tied',g.t[0].score+g.t[1].score>=6&&'High scoring'].filter(Boolean).join(' · ');
+const dates=()=>`<div class="row" data-k="dates"><div class="chips grow">${[-1,0,1].map(n=>`<button class="${date===day(n)?'on':''}" data-a="date" data-v="${day(n)}">${['Yesterday','Today','Tomorrow'][n+1]}</button>`).join('')}</div><input id="date" type="date" aria-label="Any date" style="width:140px" value="${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}"></div>`;
+const list=()=>boards[date]||[];
+const emptyDay=()=>`<div class="card mut">${boards[date]?'No NHL games on '+label(date)+'.':err?'Nothing loaded yet.':'Loading games…'}</div>`;
+
+function legRow(l){const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
+ let pct=known?Math.min(100,x.v/need*100):0;if(x.res==='hit')pct=100;if(x.res==='miss'&&(!H||!x.v))pct=100;
+ const cls=x.res==='void'?'':x.res||'';
+ const where=g?`${g.t[0].ab} ${g.state==='pre'?'@':g.t[0].score+' –'} ${g.t[1].ab} ${g.state==='pre'?'':g.t[1].score} · ${clock(g)}`:esc(l.matchup+' · '+(l.when||''));
+ return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${H?'▲ Higher':'▼ Lower'} <b>${l.line}</b> ${STATS[l.k]}</div><div class="small mut">${where}</div></div>
+ <div style="text-align:right"><div class="cur ${cls}">${known?x.v:'—'} / ${H?need:l.line}</div>${x.res?`<span class="pill ${x.res}">${{hit:'✓ Hit',miss:'✕ Miss',void:'Void'}[x.res]}</span>`:''}</div></div>
+ <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${STATS[l.k]}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
+function entryCard(e){const hits=e.legs.filter(l=>legState(l).res==='hit').length;
+ return`<div class="card" data-k="e${e.id}"><div class="row between"><b>${e.legs.length}-Pick · ${PAY[e.legs.length]}x</b><span class="pill ${e.status}">${e.status==='open'?hits+'/'+e.legs.length+' hit':e.status}</span></div>
+ <div class="small mut">${e.date} · ${fmt(e.amt)} credits ${e.status==='win'?'· won':'to win'} ${fmt(e.amt*PAY[e.legs.length])}</div>${e.legs.map(legRow).join('')}</div>`}
+const openLegs=()=>S.entries.filter(e=>e.status==='open').reverse();
+
+function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.find(wild),o=openLegs();
+ return`${dates()}<h2>Best game to watch</h2>${best?gameCard(best,`<div class="small mut">${why(best)}</div>`,'hero'):emptyDay()}
+ ${w&&w!==best?`<h2>Wild watch</h2>${gameCard(w)}`:''}${o.length?`<h2>Tracking now</h2>${entryCard(o[0])}`:'<button class="btn" data-a="nav" data-v="picks">Build an entry</button>'}
+ ${l.length>1?`<h2>More matchups</h2>${l.slice(1).map(g=>gameCard(g,`<div class="small mut">${why(g)}</div>`)).join('')}`:''}`}
+const pickGame=()=>{const u=list().filter(g=>g.state==='pre'&&!g.off);return u.find(g=>g.id===gf)||u.find(wild)||u[0]};
+function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame();
+ const people=g?g.t.flatMap(t=>(rosters[t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>p.goalie===(stat==='sv'||stat==='ga')&&p.name.toLowerCase().includes(q.toLowerCase())):[];
+ return`${dates()}<div class="chips" data-k="st">${Object.entries(STATS).map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
+ ${g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
+ <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
+ <div class="small mut">Starting lines are placeholders. Change them in the entry summary to match PrizePicks.</div>
+ <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:DEF[stat]}</div><div class="small mut">${STATS[stat]}</div>
+ <div class="hl">${[['L','▼ Lower'],['H','▲ Higher']].map(([d,t])=>`<button class="${s?.dir===d?'on':''}" aria-pressed="${s?.dir===d}" data-a="sel" data-v="${p.id}" data-d="${d}">${t}</button>`).join('')}</div></div>`}).join('')||'<div class="card mut">Loading roster…</div>'}</div>`
+ :`<div class="card">No games left to pick on ${label(date)}. Picks lock at puck drop.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`}`}
+function box(g){const s=sums[g.id];if(!s)return g.state==='pre'?'<div class="small mut">Player stats appear after puck drop.</div>':'<div class="small mut">Loading player stats…</div>';
+ const c=v=>v??'—';return g.t.map(t=>{const p=Object.values(s.p).filter(x=>x.team===t.ab);return`<div style="overflow-x:auto;margin-top:10px"><table><tr><th>${esc(t.ab)}</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>BLK</th><th>PPP</th></tr>${p.filter(x=>!x.goalie).map(x=>`<tr><td>${esc(x.name)}</td><td>${c(x.g)}</td><td>${c(x.a)}</td><td><b>${x.g==null?'—':x.g+x.a}</b></td><td>${c(x.sog)}</td><td>${c(x.blk)}</td><td>${c(x.ppp)}</td></tr>`).join('')}</table>${p.filter(x=>x.goalie).map(x=>`<div class="small">🥅 ${esc(x.name)}: <b>${c(x.sv)}</b> saves, <b>${c(x.ga)}</b> goals against</div>`).join('')}</div>`}).join('')}
+function vLive(){const l=list(),o=openLegs().flatMap(e=>e.legs);
+ const sec=(h,st)=>{const a=l.filter(g=>g.state===st);return a.length?`<h2>${h}</h2>${a.map(g=>`<div class="stack" data-k="w${g.id}">${gameCard(g,openG===g.id?'':'<div class="small mut">Tap for player stats</div>')}${openG===g.id?`<div class="card">${box(g)}</div>`:''}</div>`).join('')}`:''};
+ return`${dates()}${o.length?`<h2>My live picks</h2><div class="card">${o.map(legRow).join('')}</div>`:''}${l.length?sec('Live now','in')+sec('Upcoming','pre')+sec('Final','post'):emptyDay()}`}
+function totals(){const d=S.entries.filter(e=>e.status!=='open'),w=d.filter(e=>e.status==='win').length,l=d.filter(e=>e.status==='loss').length;return{w,l,net:d.reduce((s,e)=>s+e.pay-e.amt,0)}}
+function tiles(){const t=totals();return`<div class="stats"><div class="card">Wins<b style="color:var(--neon)">${t.w}</b></div><div class="card">Losses<b style="color:var(--red)">${t.l}</b></div><div class="card">Profit/loss<b style="color:var(${t.net<0?'--red':'--neon'})">${t.net>=0?'+':''}${fmt(t.net)}</b></div></div>`}
+function vEntries(){const a=S.entries.filter(e=>(e.status==='open')===(etab==='open')).reverse();
+ return`${tiles()}<div class="chips"><button class="${etab==='open'?'on':''}" data-a="etab" data-v="open">Open picks</button><button class="${etab==='done'?'on':''}" data-a="etab" data-v="done">Completed</button></div>${a.map(entryCard).join('')||'<div class="card mut">Nothing here yet.</div>'}`}
+function vProfile(){return`<div class="card"><div class="small mut">Fake credit balance</div><div style="font:800 40px var(--disp);color:var(--neon)">${fmt(S.bal)} credits</div><div class="small mut">No deposits, no cash value.</div></div>${tiles()}
+ <div class="card"><b>Entry history</b>${S.entries.length?`<table><tr><th>Date</th><th>Picks</th><th>Entry</th><th>Result</th></tr>${[...S.entries].reverse().map(e=>`<tr><td>${e.date}</td><td>${e.legs.length}</td><td>${fmt(e.amt)}</td><td>${e.status==='open'?'Open':(e.pay>e.amt?'+':'')+fmt(e.pay-e.amt)}</td></tr>`).join('')}</table>`:'<div class="small mut">No entries yet.</div>'}</div>
+ <div class="card small mut">Scores, rosters, headshots, logos and stats load from ESPN's public web feed, which is unofficial and can change or lag. Lines are yours to set. Not affiliated with ESPN, PrizePicks or the NHL.</div><button class="btn ghost" data-a="reset">Reset credits and history</button>`}
+function slipUI(){const n=slip.length;if(!n)return'';const m=PAY[n];
+ if(!sheet)return view==='picks'?`<div class="slipbar"><button class="btn" data-a="open">${n} pick${n>1?'s':''} · ${m?m+'x · Review entry':'add 1 more'}</button></div>`:'';
+ const bad=!m?'Add at least 2 picks.':!(stake>=1)?'Enter at least 1 credit.':stake>S.bal?'Not enough credits.':'';
+ return`<div class="shade" data-a="close"></div><div class="sheet" role="dialog" aria-label="Entry summary"><div class="row between"><h2>Entry summary</h2><button class="pill" data-a="close">Close</button></div>
+ ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.dir==='H'?'▲ Higher':'▼ Lower'} ${STATS[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
+ <div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><b>${l.line}</b><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div></div>`).join('')}
+ <div class="leg"><div class="row between"><span>Multiplier (all must hit)</span><b style="color:var(--neon)">${m?m+'x':'–'}</b></div><label class="small mut" for="stake">Entry (fake credits)</label><input id="stake" type="number" min="1" value="${stake||''}">
+ <div class="row between" style="margin-block:8px"><span>Potential payout</span><b>${m&&stake>0?fmt(stake*m):'–'} credits</b></div>${bad?`<div class="small" style="color:var(--amber)">${bad}</div>`:''}<button class="btn" data-a="place" ${bad?'disabled':''}>Place entry</button></div></div>`}
+const ICON={home:['Home','M3 11l9-8 9 8M5 10v10h14V10'],picks:['Picks','M12 5v14M5 12h14M4 4h16v16H4z'],live:['Live','M3 12h4l3-7 4 14 3-7h4'],entries:['My Entries','M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6'],profile:['Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']};
+/* patch the DOM in place so bars animate and inputs keep focus */
+function morph(a,b){const bc=[...b.childNodes];bc.forEach((n,i)=>{let o=a.childNodes[i];
+ if(!o){a.appendChild(n);return}
+ if(o.nodeName!==n.nodeName||(o.dataset&&o.dataset.k!==n.dataset.k)){a.replaceChild(n,o);return}
+ if(o.nodeType===3){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+ [...o.attributes].forEach(x=>{if(!n.hasAttribute(x.name))o.removeAttribute(x.name)});
+ [...n.attributes].forEach(x=>{if(o.getAttribute(x.name)!==x.value)o.setAttribute(x.name,x.value)});
+ if(o.nodeName!=='INPUT')morph(o,n)});
+ while(a.childNodes.length>bc.length)a.lastChild.remove()}
+function put(id,html){const el=document.getElementById(id),t=el.cloneNode(false);t.innerHTML=html;morph(el,t)}
+
+function render(){
+ put('head',`<div class="top"><div class="logo">Puck<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
+ put('main',{home:vHome,picks:vPicks,live:vLive,entries:vEntries,profile:vProfile}[view]());
+ put('over',slipUI());
+ put('nav',Object.entries(ICON).map(([k,[t,d]])=>`<button class="${k===view?'on':''}" data-a="nav" data-v="${k}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${t}</button>`).join(''))}
+function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const{a,v,d}=b.dataset;let load=false;
+ if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
+ else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat')stat=v;else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
+ else if(a==='game'){openG=view==='live'&&openG===v?null:v;view='live';load=true}
+ else if(a==='sel'){const g=pickGame(),t=g.t.find(t=>(rosters[t.id]||[]).some(p=>p.id===v)),p=rosters[t.id].find(p=>p.id===v);
+  const i=slip.findIndex(x=>x.aid===v),c=slip[i];
+  if(c&&c.k===stat&&c.dir===d)slip.splice(i,1);
+  else{const l={gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:c&&c.k===stat?c.line:DEF[stat],matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(date),start:g.start};
+   if(c)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}}
+ else if(a==='open')sheet=true;else if(a==='close')sheet=false;
+ else if(a==='rm'){slip.splice(+v,1);if(!slip.length)sheet=false}
+ else if(a==='ln'){slip[+v].line=Math.max(.5,slip[+v].line+ +d)}
+ else if(a==='place'){if(!PAY[slip.length]||!(stake>=1)||stake>S.bal)return;
+  const n=slip.length;slip=slip.filter(l=>games[l.gid]?.state==='pre'&&Date.now()<Date.parse(l.start));
+  if(slip.length<n){toast('A game started, so its picks were removed');if(!slip.length)sheet=false}
+  else{S.bal-=stake;S.entries.push({id:S.n++,amt:stake,date:label(day(0)),status:'open',pay:0,legs:slip});slip=[];sheet=false;view='entries';etab='open';save();load=true;toast('Entry placed')}}
+ else if(a==='reset'){if(b.textContent.startsWith('Tap'))S={bal:1000,entries:[],n:0},save();else{b.textContent='Tap again to erase everything';return}}
+ render();if(load)refresh()});
+document.addEventListener('input',e=>{if(e.target.id==='stake'){stake=Math.floor(+e.target.value);render()}if(e.target.id==='q'){q=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='date'&&e.target.value){date=e.target.value.replace(/-/g,'');gf=openG=null;render();refresh()}});
+setInterval(()=>{if(!document.hidden)refresh()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+render();refresh();
+</script></body></html>
