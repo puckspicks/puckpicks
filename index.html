@@ -217,7 +217,9 @@ function winRow(l){const x=legState(l),g=x.g,live=g&&g.state!=='pre';
 /* promos run on the device's local day */
 const isTaco=()=>new Date().getDay()===2,isFri=()=>new Date().getDay()===5;
 const boost=()=>isFri()?1.5:1;
-const mult=e=>PAY[e.legs.length]*(e.boost||1);
+const mult=e=>e.mult??PAY[e.legs.length]*(e.boost||1);
+/* RULE for future updates: keep KEY the same and never rewrite a placed bet's picks, lines or payout */
+function freeze(){let changed=false;S.entries.forEach(e=>{if(e.mult==null){e.mult=mult(e);changed=true}});if(changed)save()}
 function dailyBonus(){if(!S.user||S.lastBonus>=day(0))return;S.lastBonus=day(0);S.bal+=500;save();toast('Daily bonus: +500 free credits')}
 const banner=()=>`<div class="card promo" data-k="promo"><b>${isTaco()?'🌮 Taco Tuesday':isFri()?'🔥 F*ck Friday':'Weekly promos'}</b><div class="small">${isTaco()?'Taco one player pick per entry: its line is cut in half. Higher only.':isFri()?'Every entry you place today pays 1.5x the normal multiplier.':'🌮 Tuesday: cut one line in half. 🔥 Friday: 1.5x payouts.'}</div></div>`;
 
@@ -281,7 +283,7 @@ function signIn(name,email){name=name.trim();email=email.trim().toLowerCase();
  let saved=null;try{saved=JSON.parse(localStorage.getItem(slot(email)))}catch(e){}
  if(mode==='new'){if(saved)return'That email already has an account on this device. Sign in instead.';S.user={name,email}}
  else{if(!saved||saved.user?.name.toLowerCase()!==name.toLowerCase())return'No account on this device matches that username and email.';S=saved}
- save();return''}
+ freeze();save();return''}
 function signOut(){try{localStorage.setItem(KEY+':last',JSON.stringify(S.user))}catch(e){}try{localStorage.setItem(slot(S.user.email),JSON.stringify(S))}catch(e){}S={bal:1000,entries:[],n:0};save();slip=[];sheet=false;view='home';mode='in';formErr=''}
 function vProfile(){return`<div class="card row between"><div class="grow"><b>${esc(S.user.name)}</b><div class="small mut" style="overflow-wrap:anywhere">${esc(S.user.email)}</div></div><button class="pill" data-a="out">Sign out</button></div>
  <div class="card"><div class="small mut">Fake credit balance</div><div style="font:800 40px var(--disp);color:var(--neon)">${fmt(S.bal)} credits</div><div class="small mut">No deposits, no cash value.</div></div>${tiles()}
@@ -338,7 +340,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
   if(!isTaco())slip.forEach(l=>{if(l.taco){Object.assign(l,l.was);delete l.was;l.taco=false}});
   const n=slip.length;slip=slip.filter(l=>games[l.gid]?.state==='pre'&&Date.now()<Date.parse(l.start));
   if(slip.length<n){toast('A game started, so its picks were removed');if(!slip.length)sheet=false}
-  else{S.bal-=stake;S.entries.push({id:S.n++,amt:stake,date:label(day(0)),status:'open',boost:boost(),pay:0,legs:slip});slip=[];sheet=false;view='entries';etab='open';save();load=true;toast('Entry placed')}}
+  else{S.bal-=stake;S.entries.push({id:S.n++,amt:stake,date:label(day(0)),status:'open',boost:boost(),mult:PAY[slip.length]*boost(),pay:0,legs:slip});slip=[];sheet=false;view='entries';etab='open';save();load=true;toast('Entry placed')}}
 
  render();if(load)refresh()});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='auth')return;formErr=signIn($('#uname').value,$('#email').value);if(!formErr){view='home';scrollTo(0,0)}render();if(!formErr)refresh()});
@@ -346,5 +348,5 @@ document.addEventListener('input',e=>{if(e.target.id==='stake'){stake=Math.floor
 document.addEventListener('change',e=>{if(e.target.dataset.ln){const v=parseFloat(e.target.value);if(v>=.5)slip[+e.target.dataset.ln].line=v;e.target.blur();render();return}if(e.target.id==='date'&&e.target.value){date=e.target.value.replace(/-/g,'');gf=openG=null;render();refresh()}});
 setInterval(()=>{if(!document.hidden)refresh()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-render();refresh();
+freeze();render();refresh();
 </script></body></html>
