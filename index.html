@@ -73,7 +73,7 @@ input{background:var(--card2);border:1px solid var(--line);border-radius:10px;pa
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 img.ava,.ava{width:52px;height:52px;object-fit:cover;background:var(--card2)}.ph{display:inline-grid;place-items:center;border-radius:50%;font:800 14px var(--disp)}
-.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.ln-in{width:78px;text-align:center;padding:5px}.winrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.winrow button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:12px;border:1px solid var(--line);font:700 17px var(--disp);min-width:0}.winrow button.on{background:var(--neon);border-color:var(--neon);color:#04130a}.team{margin-top:8px}
+.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.promo{border-color:var(--amber)}.promo b{font:800 22px var(--disp)}.ln-in{width:78px;text-align:center;padding:5px}.winrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.winrow button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:12px;border:1px solid var(--line);font:700 17px var(--disp);min-width:0}.winrow button.on{background:var(--neon);border-color:var(--neon);color:#04130a}.team{margin-top:8px}
 </style>
 <style>body{margin:0}</style></head><body>
 <header><div class="wrap" id="head"></div></header><main class="wrap" id="main"></main><div id="over"></div><nav><div id="nav"></div></nav>
@@ -172,7 +172,7 @@ function settle(){S.entries.filter(e=>e.status==='open').forEach(e=>{
  const r=e.legs.map(l=>{const x=legState(l);l.last=x.v;const g=games[l.gid];if(g){l.when=g.detail;if(g.off||(g.done&&sums[l.gid]?.final&&x.res)){l.res=x.res;l.locked=true}}return x});
  /* wait for final stats before closing, so late stat corrections count */
  if(!e.legs.every(l=>l.locked))return;
- if(r.some(x=>x.res==='void')){e.status='void';e.pay=e.amt}else if(r.every(x=>x.res==='hit')){e.status='win';e.pay=e.amt*PAY[e.legs.length];toast('Entry won: +'+fmt(e.pay)+' credits')}else{e.status='loss';e.pay=0}
+ if(r.some(x=>x.res==='void')){e.status='void';e.pay=e.amt}else if(r.every(x=>x.res==='hit')){e.status='win';e.pay=e.amt*mult(e);toast('Entry won: +'+fmt(e.pay)+' credits')}else{e.status='loss';e.pay=0}
  S.bal+=e.pay});save()}
 
 const img=(src,cls,alt)=>url(src)?`<img class="${cls}" src="${url(src)}" alt="${esc(alt)}">`:`<span class="${cls} ph">${esc(alt.split(' ').map(x=>x[0]).join('').slice(0,3))}</span>`;
@@ -198,6 +198,16 @@ function winRow(l){const x=legState(l),g=x.g,live=g&&g.state!=='pre';
  return`<div class="leg" data-k="l${l.gid}win${l.aid}"><div class="row">${img(l.img,'logo-t',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">To win · ${SPORTS[l.sp].name}</div><div class="small mut">${g?`${g.t[0].ab} ${live?g.t[0].score+' –':'@'} ${g.t[1].ab} ${live?g.t[1].score:''} · ${clock(g)}`:esc(l.matchup)}</div></div>
  <div style="text-align:right">${x.res?`<span class="pill ${x.res}">${{hit:'✓ Won',miss:'✕ Lost',void:'Void'}[x.res]}</span>`:`<div class="cur ${d>0?'hit':d<0?'miss':''}">${word}</div>`}</div></div>
  <div class="bar ${x.res==='void'?'':x.res||(d<0?'miss':'')}" role="progressbar" aria-label="${esc(l.name)} to win" aria-valuenow="${Math.round(pct)}" aria-valuemax="100"><span style="width:${pct}%"></span></div></div>`}
+/* promos run on the device's local day */
+const isTaco=()=>new Date().getDay()===2,isFri=()=>new Date().getDay()===5;
+const boost=()=>isFri()?1.5:1;
+const mult=e=>PAY[e.legs.length]*(e.boost||1);
+function dailyBonus(){if(!S.user||S.lastBonus>=day(0))return;S.lastBonus=day(0);S.bal+=500;save();toast('Daily bonus: +500 free credits')}
+const banner=()=>`<div class="card promo" data-k="promo"><b>${isTaco()?'🌮 Taco Tuesday':isFri()?'🔥 F*ck Friday':'Weekly promos'}</b><div class="small">${isTaco()?'Taco one player pick per entry: its line is cut in half. Higher only.':isFri()?'Every entry you place today pays 1.5x the normal multiplier.':'🌮 Tuesday: cut one line in half. 🔥 Friday: 1.5x payouts.'}</div></div>`;
+
+const legText=l=>l.k==='win'?l.name+' to win':(l.taco?'🌮 ':'')+l.name+' '+(l.dir==='H'?'Higher ':'Lower ')+l.line+' '+SPORTS[l.sp||'nhl'].stats[l.k];
+const historyList=()=>S.entries.length?[...S.entries].reverse().map(e=>`<div class="leg" data-k="h${e.id}"><div class="row between"><b>${esc(e.date)} · ${e.legs.length}-Pick · ${mult(e)}x</b><span class="pill ${e.status}">${e.status}</span></div><div class="small mut">Bet ${fmt(e.amt)}${e.status==='open'?'':' · paid '+fmt(e.pay)}</div>${e.legs.map(l=>`<div class="small">${esc(legText(l))}</div>`).join('')}</div>`).join(''):'<div class="small mut">No bets yet.</div>';
+
 function legRow(l){if(l.k==='win')return winRow(l);const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
  let pct=known?Math.min(100,x.v/need*100):0;if(x.res==='hit')pct=100;if(x.res==='miss'&&(!H||!x.v))pct=100;
  const cls=x.res==='void'?'':x.res||'';
@@ -206,12 +216,12 @@ function legRow(l){if(l.k==='win')return winRow(l);const x=legState(l),g=x.g,H=l
  <div style="text-align:right"><div class="cur ${cls}">${known?x.v:'—'} / ${H?need:l.line}</div>${x.res?`<span class="pill ${x.res}">${{hit:'✓ Hit',miss:'✕ Miss',void:'Void'}[x.res]}</span>`:''}</div></div>
  <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${SPORTS[l.sp||'nhl'].stats[l.k]}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
 function entryCard(e){const hits=e.legs.filter(l=>legState(l).res==='hit').length;
- return`<div class="card" data-k="e${e.id}"><div class="row between"><b>${e.legs.length}-Pick · ${PAY[e.legs.length]}x</b><span class="pill ${e.status}">${e.status==='open'?hits+'/'+e.legs.length+' hit':e.status}</span></div>
- <div class="small mut">${e.date} · ${fmt(e.amt)} credits ${e.status==='win'?'· won':'to win'} ${fmt(e.amt*PAY[e.legs.length])}</div>${e.legs.map(legRow).join('')}</div>`}
+ return`<div class="card" data-k="e${e.id}"><div class="row between"><b>${e.legs.length}-Pick · ${mult(e)}x${e.boost>1?' 🔥':''}</b><span class="pill ${e.status}">${e.status==='open'?hits+'/'+e.legs.length+' hit':e.status}</span></div>
+ <div class="small mut">${e.date} · ${fmt(e.amt)} credits ${e.status==='win'?'· won':'to win'} ${fmt(e.amt*mult(e))}</div>${e.legs.map(legRow).join('')}</div>`}
 const openLegs=()=>S.entries.filter(e=>e.status==='open').reverse();
 
 function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.find(wild),o=openLegs();
- return`${dates()}<h2>Best game to watch</h2>${best?gameCard(best,`<div class="small mut">${why(best)}</div>`,'hero'):emptyDay()}
+ return`${banner()}${dates()}<h2>Best game to watch</h2>${best?gameCard(best,`<div class="small mut">${why(best)}</div>`,'hero'):emptyDay()}
  ${w&&w!==best?`<h2>${SPORTS[sp].wild} watch</h2>${gameCard(w)}`:''}${o.length?`<h2>Tracking now</h2>${entryCard(o[0])}`:'<button class="btn" data-a="nav" data-v="picks">Build an entry</button>'}
  ${l.length>1?`<h2>More matchups</h2>${l.slice(1).map(g=>gameCard(g,`<div class="small mut">${why(g)}</div>`)).join('')}`:''}`}
 const pickGame=()=>{const u=list().filter(g=>g.state==='pre'&&!g.off);return u.find(g=>g.id===gf)||u.find(wild)||u[0]};
@@ -220,7 +230,7 @@ function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame()
  return`${dates()}<div class="chips" data-k="st">${[['win','Game Winner'],...Object.entries(SPORTS[sp].stats)].map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
  ${stat==='win'?winPicks(u):g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
  <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
- <div class="small mut">Starting lines are placeholders. Change them in the entry summary to match PrizePicks.</div>
+ <div class="small mut">Starting lines are placeholders. Change them in the entry summary to match PrizePicks.${isTaco()?' 🌮 Taco a line there too.':''}</div>
  <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.sp===sp&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:SPORTS[sp].def[stat]}</div><div class="small mut">${SPORTS[sp].stats[stat]}</div>
  <div class="hl">${[['L','▼ Lower'],['H','▲ Higher']].map(([d,t])=>`<button class="${s?.dir===d?'on':''}" aria-pressed="${s?.dir===d}" data-a="sel" data-v="${p.id}" data-d="${d}">${t}</button>`).join('')}</div></div>`}).join('')||'<div class="card mut">Loading roster…</div>'}</div>`
  :`<div class="card">No games left to pick ${when()}. Picks lock at ${SPORTS[sp].start}.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`}`}
@@ -255,16 +265,16 @@ function signIn(name,email){name=name.trim();email=email.trim().toLowerCase();
 function signOut(){try{localStorage.setItem(slot(S.user.email),JSON.stringify(S))}catch(e){}S={bal:1000,entries:[],n:0};save();slip=[];sheet=false;view='home';mode='in';formErr=''}
 function vProfile(){return`<div class="card row between"><div class="grow"><b>${esc(S.user.name)}</b><div class="small mut" style="overflow-wrap:anywhere">${esc(S.user.email)}</div></div><button class="pill" data-a="out">Sign out</button></div>
  <div class="card"><div class="small mut">Fake credit balance</div><div style="font:800 40px var(--disp);color:var(--neon)">${fmt(S.bal)} credits</div><div class="small mut">No deposits, no cash value.</div></div>${tiles()}
- <div class="card"><b>Entry history</b>${S.entries.length?`<table><tr><th>Date</th><th>Picks</th><th>Entry</th><th>Result</th></tr>${[...S.entries].reverse().map(e=>`<tr><td>${e.date}</td><td>${e.legs.length}</td><td>${fmt(e.amt)}</td><td>${e.status==='open'?'Open':(e.pay>e.amt?'+':'')+fmt(e.pay-e.amt)}</td></tr>`).join('')}</table>`:'<div class="small mut">No entries yet.</div>'}</div>
- <div class="card small mut">Scores, rosters, headshots, logos and stats load from ESPN's public web feed, which is unofficial and can change or lag. Lines are yours to set. Not affiliated with ESPN, PrizePicks, the NHL, NBA or NFL.</div><button class="btn ghost" data-a="reset">Reset credits and history</button>`}
+ <div class="card"><b>Betting history</b>${historyList()}</div>
+ <div class="card small mut">Scores, rosters, headshots, logos and stats load from ESPN's public web feed, which is unofficial and can change or lag. Lines are yours to set. Not affiliated with ESPN, PrizePicks, the NHL, NBA or NFL.</div>`}
 function slipUI(){const n=slip.length;if(!n)return'';const m=PAY[n];
  if(!sheet)return view==='picks'?`<div class="slipbar"><button class="btn" data-a="open">${n} pick${n>1?'s':''} · ${m?m+'x · Review entry':'add 1 more'}</button></div>`:'';
  const bad=!m?'Add at least 2 picks.':!(stake>=1)?'Enter at least 1 credit.':stake>S.bal?'Not enough credits.':'';
  return`<div class="shade" data-a="close"></div><div class="sheet" role="dialog" aria-label="Entry summary"><div class="row between"><h2>Entry summary</h2><button class="pill" data-a="close">Close</button></div>
  ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.k==='win'?'To win':(l.dir==='H'?'▲ Higher ':'▼ Lower ')+SPORTS[l.sp].stats[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
- ${l.k==='win'?'':`<div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><input class="ln-in" data-ln="${i}" type="number" inputmode="decimal" step="0.5" min="0.5" aria-label="Line" value="${l.line}"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div>`}</div>`).join('')}
- <div class="leg"><div class="row between"><span>Multiplier (all must hit)</span><b style="color:var(--neon)">${m?m+'x':'–'}</b></div><label class="small mut" for="stake">Entry (fake credits)</label><input id="stake" type="number" min="1" value="${stake||''}">
- <div class="row between" style="margin-block:8px"><span>Potential payout</span><b>${m&&stake>0?fmt(stake*m):'–'} credits</b></div>${bad?`<div class="small" style="color:var(--amber)">${bad}</div>`:''}<button class="btn" data-a="place" ${bad?'disabled':''}>Place entry</button></div></div>`}
+ ${l.k==='win'?'':l.taco?`<div class="row between" style="margin-top:6px"><span class="small">🌮 Taco line <b>${l.line}</b> (was ${l.was.line})</span><button class="pill" data-a="taco" data-v="${i}">Undo</button></div>`:`${isTaco()&&l.line>.5&&!slip.some(x=>x.taco)?`<button class="btn ghost" style="margin-top:6px" data-a="taco" data-v="${i}">🌮 Taco this line</button>`:''}<div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><input class="ln-in" data-ln="${i}" type="number" inputmode="decimal" step="0.5" min="0.5" aria-label="Line" value="${l.line}"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div>`}</div>`).join('')}
+ <div class="leg"><div class="row between"><span>Multiplier (all must hit)</span><b style="color:var(--neon)">${m?m*boost()+'x'+(isFri()?' 🔥 F*ck Friday':''):'–'}</b></div><label class="small mut" for="stake">Entry (fake credits)</label><input id="stake" type="number" min="1" value="${stake||''}">
+ <div class="row between" style="margin-block:8px"><span>Potential payout</span><b>${m&&stake>0?fmt(stake*m*boost()):'–'} credits</b></div>${bad?`<div class="small" style="color:var(--amber)">${bad}</div>`:''}<button class="btn" data-a="place" ${bad?'disabled':''}>Place entry</button></div></div>`}
 const ICON={home:['Home','M3 11l9-8 9 8M5 10v10h14V10'],picks:['Picks','M12 5v14M5 12h14M4 4h16v16H4z'],live:['Live','M3 12h4l3-7 4 14 3-7h4'],entries:['My Entries','M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6'],profile:['Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']};
 /* patch the DOM in place so bars animate and inputs keep focus */
 function morph(a,b){const bc=[...b.childNodes];bc.forEach((n,i)=>{let o=a.childNodes[i];
@@ -279,6 +289,7 @@ function put(id,html){const el=document.getElementById(id),t=el.cloneNode(false)
 
 function render(){
  put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
+ dailyBonus();
  $('nav').hidden=!S.user;
  if(!S.user){put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div></div>`);put('main',vAuth());put('over','');return}
  put('main',{home:vHome,picks:vPicks,live:vLive,entries:vEntries,profile:vProfile}[view]());
@@ -288,6 +299,7 @@ function render(){
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const{a,v,d}=b.dataset;let load=false;
  if(a==='sport'){sp=v;stat=Object.keys(SPORTS[v].stats)[0];date=v==='nfl'?'week':day(0);gf=openG=null;q='';sheet=false;load=true}
+ else if(a==='taco'){const l=slip[+v];if(l.taco){Object.assign(l,l.was);delete l.was;l.taco=false}else if(isTaco()&&!slip.some(x=>x.taco)){l.was={line:l.line,dir:l.dir};l.taco=true;l.dir='H';l.line=Math.max(.5,Math.floor(l.line/2)+.5)}}
  else if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
  else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat')stat=v;else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
  else if(a==='game'){openG=view==='live'&&openG===v?null:v;view='live';load=true}
@@ -304,10 +316,11 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  else if(a==='rm'){slip.splice(+v,1);if(!slip.length)sheet=false}
  else if(a==='ln'){slip[+v].line=Math.max(.5,slip[+v].line+ +d)}
  else if(a==='place'){if(!PAY[slip.length]||!(stake>=1)||stake>S.bal)return;
+  if(!isTaco())slip.forEach(l=>{if(l.taco){Object.assign(l,l.was);delete l.was;l.taco=false}});
   const n=slip.length;slip=slip.filter(l=>games[l.gid]?.state==='pre'&&Date.now()<Date.parse(l.start));
   if(slip.length<n){toast('A game started, so its picks were removed');if(!slip.length)sheet=false}
-  else{S.bal-=stake;S.entries.push({id:S.n++,amt:stake,date:label(day(0)),status:'open',pay:0,legs:slip});slip=[];sheet=false;view='entries';etab='open';save();load=true;toast('Entry placed')}}
- else if(a==='reset'){if(b.textContent.startsWith('Tap'))S={bal:1000,entries:[],n:0,user:S.user},save();else{b.textContent='Tap again to erase everything';return}}
+  else{S.bal-=stake;S.entries.push({id:S.n++,amt:stake,date:label(day(0)),status:'open',boost:boost(),pay:0,legs:slip});slip=[];sheet=false;view='entries';etab='open';save();load=true;toast('Entry placed')}}
+
  render();if(load)refresh()});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='auth')return;formErr=signIn($('#uname').value,$('#email').value);if(!formErr){view='home';scrollTo(0,0)}render();if(!formErr)refresh()});
 document.addEventListener('input',e=>{if(e.target.id==='stake'){stake=Math.floor(+e.target.value);render()}if(e.target.id==='q'){q=e.target.value;render()}});
