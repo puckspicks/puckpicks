@@ -160,7 +160,9 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
 function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n<Math.min(3,f.games)||!p.cnt[k])return null;
- const avg=p.sum[k]/p.cnt[k];return avg<.4?null:Math.floor(avg)+.5}
+ const avg=p.sum[k]/p.cnt[k];
+ /* shots on goal lines are set at about half the recent average */
+ return avg<.4?null:Math.floor(k==='sog'?avg/2:avg)+.5}
 
 async function refresh(){if(busy){again=true;return}busy=true;
  try{const cur=sp;await Promise.all([...new Set(cur==='nfl'?[date,'week']:[date,day(0),day(1)])].map(d=>loadBoard(cur,d)));
