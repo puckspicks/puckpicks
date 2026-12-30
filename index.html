@@ -161,8 +161,8 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
 function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n<Math.min(3,f.games)||!p.cnt[k])return null;
  const avg=p.sum[k]/p.cnt[k];
- /* every shots on goal line is 2+, only for players who average at least 2, so Lower is not a free win */
- if(k==='sog')return avg<2?null:1.5;
+ /* every shots on goal line is 2.5, only for players who average at least 2, so Lower is not a free win */
+ if(k==='sog')return avg<2?null:2.5;
  return avg<.4?null:Math.floor(avg)+.5}
 
 async function refresh(){if(busy){again=true;return}busy=true;
