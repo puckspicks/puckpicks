@@ -73,7 +73,7 @@ input{background:var(--card2);border:1px solid var(--line);border-radius:10px;pa
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 img.ava,.ava{width:52px;height:52px;object-fit:cover;background:var(--card2)}.ph{display:inline-grid;place-items:center;border-radius:50%;font:800 14px var(--disp)}
-.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.ln-in{width:78px;text-align:center;padding:5px}.team{margin-top:8px}
+.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.ln-in{width:78px;text-align:center;padding:5px}.winrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.winrow button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:12px;border:1px solid var(--line);font:700 17px var(--disp);min-width:0}.winrow button.on{background:var(--neon);border-color:var(--neon);color:#04130a}.team{margin-top:8px}
 </style>
 <style>body{margin:0}</style></head><body>
 <header><div class="wrap" id="head"></div></header><main class="wrap" id="main"></main><div id="over"></div><nav><div id="nav"></div></nav>
@@ -101,7 +101,7 @@ const boards={},games={},sums={},rosters={};
 
 async function get(s,path){const r=await fetch(ROOT+SPORTS[s].path+path,{cache:'no-store'});if(!r.ok)throw new Error('ESPN answered '+r.status);return r.json()}
 function parseGame(e,s){const c=e.competitions?.[0];if(!c)return null;const st=e.status||c.status||{};
- const side=h=>{const x=c.competitors.find(y=>y.homeAway===h),t=x.team;return{id:t.id,ab:t.abbreviation,name:t.shortDisplayName||t.displayName,logo:t.logo||t.logos?.[0]?.href,score:+x.score||0}};
+ const side=h=>{const x=c.competitors.find(y=>y.homeAway===h),t=x.team;return{id:t.id,ab:t.abbreviation,name:t.shortDisplayName||t.displayName,logo:t.logo||t.logos?.[0]?.href,score:+x.score||0,winner:!!x.winner}};
  return{sp:s,id:String(e.id),start:e.date,state:st.type?.state||'pre',done:!!st.type?.completed,off:/POSTPONED|CANCEL/i.test(st.type?.name||''),detail:st.type?.shortDetail||'',t:[side('away'),side('home')]}}
 /* 'week' asks ESPN for its current NFL week */
 async function loadBoard(s,d){const j=await get(s,'scoreboard'+(d==='week'?'':'?dates='+d));const l=(j.events||[]).map(e=>parseGame(e,s)).filter(Boolean);l.forEach(g=>games[g.id]=g);boards[s+d]=l}
@@ -160,6 +160,10 @@ async function refresh(){if(busy){again=true;return}busy=true;
 
 const val=(l)=>{const p=sums[l.gid]?.p[l.aid];if(!p)return l.last??null;if((l.sp||'nhl')==='nhl'&&l.k==='pts')return p.g==null||p.a==null?null:p.g+p.a;return p[l.k]??null};
 function legState(l){if(l.res&&l.locked)return{v:l.last,res:l.res,g:games[l.gid]};
+ if(l.k==='win'){const g=games[l.gid];let res=null;
+  if(g?.off)res='void';else if(g?.done){const me=g.t.find(t=>t.id===l.aid),op=g.t.find(t=>t.id!==l.aid);
+   res=me.winner?'hit':op.winner?'miss':me.score>op.score?'hit':me.score<op.score?'miss':'void'}
+  return{v:null,res,g}}
  const g=games[l.gid],v=val(l);let res=null;
  if(g?.off)res='void';else if(v!=null&&v>l.line)res=l.dir==='H'?'hit':'miss';
  else if(g?.done&&sums[l.gid]?.final){res=!sums[l.gid].p[l.aid]?'void':v==null?null:l.dir==='H'?'miss':'hit'}
@@ -181,12 +185,20 @@ const wild=g=>g.t.some(t=>t.ab==='MIN');
 const gap=g=>Math.abs(g.t[0].score-g.t[1].score),total=g=>g.t[0].score+g.t[1].score;
 const heat=g=>{const c=SPORTS[g.sp],d=gap(g)/c.close,tot=total(g)/c.high*6;return(g.state==='in'?40+Math.max(0,3-d)*8+tot*3:g.state==='pre'?20:tot*2-d)+(wild(g)?14:0)};
 const why=g=>{const c=SPORTS[g.sp];return[wild(g)&&'Minnesota '+c.wild+' game',g.state!=='pre'&&gap(g)<=c.close&&'Close or tied',total(g)>=c.high&&'High scoring'].filter(Boolean).join(' · ')};
+const winPicks=u=>u.length?u.map(g=>`<div class="card" data-k="win${g.id}"><div class="small mut">${clock(g)} · who wins?</div><div class="winrow">${g.t.map(t=>{const on=slip.some(x=>x.k==='win'&&x.gid===g.id&&x.aid===t.id);return`<button class="${on?'on':''}" aria-pressed="${on}" data-a="win" data-v="${g.id}" data-d="${t.id}">${img(t.logo,'logo-t',t.ab)}<span>${esc(t.name)}</span></button>`}).join('')}</div></div>`).join(''):`<div class="card">No games left to pick ${when()}.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`;
 const dates=()=>`<div class="row" data-k="dates"><div class="chips grow">${(sp==='nfl'?[['week','This week'],[day(0),'Today'],[day(1),'Tomorrow']]:[[day(-1),'Yesterday'],[day(0),'Today'],[day(1),'Tomorrow']]).map(([v,n])=>`<button class="${date===v?'on':''}" data-a="date" data-v="${v}">${n}</button>`).join('')}</div><input id="date" type="date" aria-label="Any date" style="width:140px" value="${date==='week'?'':date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)}"></div>`;
 const list=()=>boards[sp+date]||[];
 const when=()=>date==='week'?'this week':'on '+label(date);
 const emptyDay=()=>`<div class="card mut">${boards[sp+date]?'No '+SPORTS[sp].name+' games '+when()+'.':err?'Nothing loaded yet.':'Loading games…'}</div>`;
 
-function legRow(l){const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
+function winRow(l){const x=legState(l),g=x.g,live=g&&g.state!=='pre';
+ const me=g?.t.find(t=>t.id===l.aid),op=g?.t.find(t=>t.id!==l.aid),d=live?me.score-op.score:0,tot=live?me.score+op.score:0;
+ const pct=x.res==='hit'||x.res==='miss'?100:x.res==='void'||!live?0:tot?me.score/tot*100:50;
+ const word=x.res?'':!live?'Not started':d>0?'Leading':d<0?'Trailing':'Tied';
+ return`<div class="leg" data-k="l${l.gid}win${l.aid}"><div class="row">${img(l.img,'logo-t',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">To win · ${SPORTS[l.sp].name}</div><div class="small mut">${g?`${g.t[0].ab} ${live?g.t[0].score+' –':'@'} ${g.t[1].ab} ${live?g.t[1].score:''} · ${clock(g)}`:esc(l.matchup)}</div></div>
+ <div style="text-align:right">${x.res?`<span class="pill ${x.res}">${{hit:'✓ Won',miss:'✕ Lost',void:'Void'}[x.res]}</span>`:`<div class="cur ${d>0?'hit':d<0?'miss':''}">${word}</div>`}</div></div>
+ <div class="bar ${x.res==='void'?'':x.res||(d<0?'miss':'')}" role="progressbar" aria-label="${esc(l.name)} to win" aria-valuenow="${Math.round(pct)}" aria-valuemax="100"><span style="width:${pct}%"></span></div></div>`}
+function legRow(l){if(l.k==='win')return winRow(l);const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
  let pct=known?Math.min(100,x.v/need*100):0;if(x.res==='hit')pct=100;if(x.res==='miss'&&(!H||!x.v))pct=100;
  const cls=x.res==='void'?'':x.res||'';
  const where=g?`${g.t[0].ab} ${g.state==='pre'?'@':g.t[0].score+' –'} ${g.t[1].ab} ${g.state==='pre'?'':g.t[1].score} · ${clock(g)}`:esc(l.matchup+' · '+(l.when||''));
@@ -205,8 +217,8 @@ function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.
 const pickGame=()=>{const u=list().filter(g=>g.state==='pre'&&!g.off);return u.find(g=>g.id===gf)||u.find(wild)||u[0]};
 function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame();
  const people=g?g.t.flatMap(t=>(rosters[g.sp+t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>eligible(p,stat)&&p.name.toLowerCase().includes(q.toLowerCase())):[];
- return`${dates()}<div class="chips" data-k="st">${Object.entries(SPORTS[sp].stats).map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
- ${g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
+ return`${dates()}<div class="chips" data-k="st">${[['win','Game Winner'],...Object.entries(SPORTS[sp].stats)].map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
+ ${stat==='win'?winPicks(u):g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
  <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
  <div class="small mut">Starting lines are placeholders. Change them in the entry summary to match PrizePicks.</div>
  <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.sp===sp&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:SPORTS[sp].def[stat]}</div><div class="small mut">${SPORTS[sp].stats[stat]}</div>
@@ -229,8 +241,8 @@ function slipUI(){const n=slip.length;if(!n)return'';const m=PAY[n];
  if(!sheet)return view==='picks'?`<div class="slipbar"><button class="btn" data-a="open">${n} pick${n>1?'s':''} · ${m?m+'x · Review entry':'add 1 more'}</button></div>`:'';
  const bad=!m?'Add at least 2 picks.':!(stake>=1)?'Enter at least 1 credit.':stake>S.bal?'Not enough credits.':'';
  return`<div class="shade" data-a="close"></div><div class="sheet" role="dialog" aria-label="Entry summary"><div class="row between"><h2>Entry summary</h2><button class="pill" data-a="close">Close</button></div>
- ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.dir==='H'?'▲ Higher':'▼ Lower'} ${SPORTS[l.sp].stats[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
- <div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><input class="ln-in" data-ln="${i}" type="number" inputmode="decimal" step="0.5" min="0.5" aria-label="Line" value="${l.line}"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div></div>`).join('')}
+ ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.k==='win'?'To win':(l.dir==='H'?'▲ Higher ':'▼ Lower ')+SPORTS[l.sp].stats[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
+ ${l.k==='win'?'':`<div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><input class="ln-in" data-ln="${i}" type="number" inputmode="decimal" step="0.5" min="0.5" aria-label="Line" value="${l.line}"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div>`}</div>`).join('')}
  <div class="leg"><div class="row between"><span>Multiplier (all must hit)</span><b style="color:var(--neon)">${m?m+'x':'–'}</b></div><label class="small mut" for="stake">Entry (fake credits)</label><input id="stake" type="number" min="1" value="${stake||''}">
  <div class="row between" style="margin-block:8px"><span>Potential payout</span><b>${m&&stake>0?fmt(stake*m):'–'} credits</b></div>${bad?`<div class="small" style="color:var(--amber)">${bad}</div>`:''}<button class="btn" data-a="place" ${bad?'disabled':''}>Place entry</button></div></div>`}
 const ICON={home:['Home','M3 11l9-8 9 8M5 10v10h14V10'],picks:['Picks','M12 5v14M5 12h14M4 4h16v16H4z'],live:['Live','M3 12h4l3-7 4 14 3-7h4'],entries:['My Entries','M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6'],profile:['Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']};
@@ -262,6 +274,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
   if(c&&c.k===stat&&c.dir===d)slip.splice(i,1);
   else{const l={sp,gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:c&&c.k===stat?c.line:SPORTS[sp].def[stat],matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(day(0)===ymd(new Date(g.start))?day(0):ymd(new Date(g.start))),start:g.start};
    if(c)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}}
+ else if(a==='win'){const g=games[v],t=g.t.find(t=>t.id===d),i=slip.findIndex(x=>x.k==='win'&&x.gid===v);
+  const l={sp:g.sp,gid:v,aid:t.id,name:t.name,img:t.logo,k:'win',matchup:g.t[0].ab+' @ '+g.t[1].ab,start:g.start};
+  if(i>=0&&slip[i].aid===d)slip.splice(i,1);else if(i>=0)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}
  else if(a==='open')sheet=true;else if(a==='close')sheet=false;
  else if(a==='rm'){slip.splice(+v,1);if(!slip.length)sheet=false}
  else if(a==='ln'){slip[+v].line=Math.max(.5,slip[+v].line+ +d)}
