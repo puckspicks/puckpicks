@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PuckPicks</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ClutchPicks</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
 /* layout: single phone column, sticky header, pick slip above a fixed 5-tab bar */
@@ -246,7 +246,7 @@ function morph(a,b){const bc=[...b.childNodes];bc.forEach((n,i)=>{let o=a.childN
 function put(id,html){const el=document.getElementById(id),t=el.cloneNode(false);t.innerHTML=html;morph(el,t)}
 
 function render(){
- put('head',`<div class="top"><div class="logo">Puck<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
+ put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
  put('main',{home:vHome,picks:vPicks,live:vLive,entries:vEntries,profile:vProfile}[view]());
  put('over',slipUI());
  document.querySelectorAll('[data-ln]').forEach(i=>{if(i!==document.activeElement)i.value=slip[+i.dataset.ln].line});
