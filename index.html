@@ -247,10 +247,12 @@ function vEntries(){const a=S.entries.filter(e=>(e.status==='open')===(etab==='o
 /* accounts live only in this browser: there is no server and no password */
 let mode='new',formErr='';
 const slot=email=>KEY+':'+email;
-function vAuth(){const n=mode==='new';return`<h2>${n?'Create your account':'Sign in'}</h2>
+/* the last login is remembered on this device to fill the sign-in form */
+const lastLogin=()=>{try{return JSON.parse(localStorage.getItem(KEY+':last'))||{}}catch(e){return{}}};
+function vAuth(){const n=mode==='new',last=n?{}:lastLogin();return`<h2>${n?'Create your account':'Sign in'}</h2>
  <form id="auth" class="card stack" data-k="auth${mode}" novalidate>
- <label class="small mut" for="uname">Username</label><input id="uname" autocomplete="username" autocapitalize="none" maxlength="20">
- <label class="small mut" for="email">Email</label><input id="email" type="email" autocomplete="email" autocapitalize="none" maxlength="80">
+ <label class="small mut" for="uname">Username</label><input id="uname" value="${esc(last.name||'')}" autocomplete="username" autocapitalize="none" maxlength="20">
+ <label class="small mut" for="email">Email</label><input id="email" value="${esc(last.email||'')}" type="email" autocomplete="email" autocapitalize="none" maxlength="80">
  ${formErr?`<div class="small" style="color:var(--amber)" role="alert">${esc(formErr)}</div>`:''}
  <button class="btn" type="submit">${n?'Create account':'Sign in'}</button></form>
  <button class="btn ghost" data-a="mode">${n?'I already have an account':'Create a new account'}</button>
@@ -262,7 +264,7 @@ function signIn(name,email){name=name.trim();email=email.trim().toLowerCase();
  if(mode==='new'){if(saved)return'That email already has an account on this device. Sign in instead.';S.user={name,email}}
  else{if(!saved||saved.user?.name.toLowerCase()!==name.toLowerCase())return'No account on this device matches that username and email.';S=saved}
  save();return''}
-function signOut(){try{localStorage.setItem(slot(S.user.email),JSON.stringify(S))}catch(e){}S={bal:1000,entries:[],n:0};save();slip=[];sheet=false;view='home';mode='in';formErr=''}
+function signOut(){try{localStorage.setItem(KEY+':last',JSON.stringify(S.user))}catch(e){}try{localStorage.setItem(slot(S.user.email),JSON.stringify(S))}catch(e){}S={bal:1000,entries:[],n:0};save();slip=[];sheet=false;view='home';mode='in';formErr=''}
 function vProfile(){return`<div class="card row between"><div class="grow"><b>${esc(S.user.name)}</b><div class="small mut" style="overflow-wrap:anywhere">${esc(S.user.email)}</div></div><button class="pill" data-a="out">Sign out</button></div>
  <div class="card"><div class="small mut">Fake credit balance</div><div style="font:800 40px var(--disp);color:var(--neon)">${fmt(S.bal)} credits</div><div class="small mut">No deposits, no cash value.</div></div>${tiles()}
  <div class="card"><b>Betting history</b>${historyList()}</div>
