@@ -152,17 +152,18 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
  try{const j=await get(s,'teams/'+t.id+'/schedule');
   const past=(j.events||[]).filter(e=>e.competitions?.[0]?.status?.type?.completed).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,5);
   const all=await Promise.all(past.map(e=>boxes[e.id]||(boxes[e.id]=get(s,'summary?event='+e.id).then(x=>parseSummary(x,s)).catch(err=>{delete boxes[e.id];throw err}))));
-  const players={};all.forEach(box=>Object.values(box).filter(p=>p.team===t.ab).forEach(p=>{const o=players[p.id]||(players[p.id]={n:0,sum:{},cnt:{}});o.n++;
+  const players={};all.forEach(box=>Object.values(box).filter(p=>p.team===t.ab).forEach(p=>{const o=players[p.id]||(players[p.id]={name:p.name,n:0,sum:{},cnt:{}});o.n++;
    const row=s==='nhl'&&p.g!=null&&p.a!=null?{...p,pts:p.g+p.a}:p;
    Object.keys(SPORTS[s].stats).forEach(k=>{if(typeof row[k]==='number'){o.sum[k]=(o.sum[k]||0)+row[k];o.cnt[k]=(o.cnt[k]||0)+1}})}));
   forms[key]={games:past.length,players}}
  catch(e){forms[key]={failed:true}}
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
+const SUPERSTARS=['Connor McDavid','Leon Draisaitl','Nathan MacKinnon','Cale Makar','Nikita Kucherov','Auston Matthews','William Nylander','David Pastrnak','Kirill Kaprizov','Sidney Crosby','Alex Ovechkin','Jack Eichel','Mitch Marner','Mikko Rantanen','Jack Hughes','Quinn Hughes','Macklin Celebrini','Connor Bedard','Artemi Panarin','Matthew Tkachuk'];
 function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n<Math.min(3,f.games)||!p.cnt[k])return null;
  const avg=p.sum[k]/p.cnt[k];
- /* every shots on goal line is 2.5, only for players who average at least 2, so Lower is not a free win */
- if(k==='sog')return avg<2?null:2.5;
+ /* shots on goal: 2.5 for superstars, 2+ (1.5) for everyone else; only players averaging 2 or more, so Lower is not a free win */
+ if(k==='sog')return avg<2?null:SUPERSTARS.includes(p.name)?2.5:1.5;
  return avg<.4?null:Math.floor(avg)+.5}
 
 async function refresh(){if(busy){again=true;return}busy=true;
