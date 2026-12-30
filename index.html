@@ -73,14 +73,19 @@ input{background:var(--card2);border:1px solid var(--line);border-radius:10px;pa
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 img.ava,.ava{width:52px;height:52px;object-fit:cover;background:var(--card2)}.ph{display:inline-grid;place-items:center;border-radius:50%;font:800 14px var(--disp)}
-.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.team{margin-top:8px}
+.logo-t{width:32px;height:32px;object-fit:contain;flex:none}.pill.void{background:var(--card2);color:var(--amber)}.step{width:44px;padding:4px}.ln-in{width:78px;text-align:center;padding:5px}.team{margin-top:8px}
 </style>
 <style>body{margin:0}</style></head><body>
 <header><div class="wrap" id="head"></div></header><main class="wrap" id="main"></main><div id="over"></div><nav><div id="nav"></div></nav>
 <script>
-const API='https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/';
-const STATS={g:'Goals',a:'Assists',pts:'Points',sog:'Shots on Goal',blk:'Blocked Shots',sv:'Saves',ga:'Goals Against',ppp:'Power Play Points'};
-const DEF={g:.5,a:.5,pts:.5,sog:2.5,blk:1.5,sv:25.5,ga:2.5,ppp:.5},PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
+const ROOT='https://site.api.espn.com/apis/site/v2/sports/';
+const SPORTS={
+ nhl:{name:'NHL',path:'hockey/nhl/',wild:'Wild',close:1,high:6,start:'puck drop',stats:{g:'Goals',a:'Assists',pts:'Points',sog:'Shots on Goal',blk:'Blocked Shots',sv:'Saves',ga:'Goals Against',ppp:'Power Play Points'},def:{g:.5,a:.5,pts:.5,sog:2.5,blk:1.5,sv:25.5,ga:2.5,ppp:.5}},
+ nba:{name:'NBA',path:'basketball/nba/',wild:'Timberwolves',close:5,high:230,start:'tip-off',stats:{pts:'Points',reb:'Rebounds',ast:'Assists',pra:'Pts+Rebs+Asts',tpm:'3-Pointers Made',stl:'Steals',blk:'Blocks',to:'Turnovers'},def:{pts:14.5,reb:4.5,ast:3.5,pra:22.5,tpm:1.5,stl:.5,blk:.5,to:1.5}},
+ nfl:{name:'NFL',path:'football/nfl/',wild:'Vikings',close:7,high:50,start:'kickoff',stats:{payd:'Pass Yards',patd:'Pass TDs',ruyd:'Rush Yards',reyd:'Receiving Yards',rec:'Receptions',td:'Rush+Rec TDs'},def:{payd:224.5,patd:1.5,ruyd:44.5,reyd:44.5,rec:3.5,td:.5}}};
+const PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
+let sp='nhl';
+const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],ruyd:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],td:['QB','RB','WR','TE','FB']})[k].includes(p.pos);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
@@ -94,14 +99,30 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let view='home',date=day(0),stat='pts',gf=null,q='',slip=[],sheet=false,stake=20,etab='open',openG=null,err='',updated='',toastT,busy=false,again=false;
 const boards={},games={},sums={},rosters={};
 
-async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw new Error('ESPN answered '+r.status);return r.json()}
-function parseGame(e){const c=e.competitions?.[0];if(!c)return null;const st=e.status||c.status||{};
+async function get(s,path){const r=await fetch(ROOT+SPORTS[s].path+path,{cache:'no-store'});if(!r.ok)throw new Error('ESPN answered '+r.status);return r.json()}
+function parseGame(e,s){const c=e.competitions?.[0];if(!c)return null;const st=e.status||c.status||{};
  const side=h=>{const x=c.competitors.find(y=>y.homeAway===h),t=x.team;return{id:t.id,ab:t.abbreviation,name:t.shortDisplayName||t.displayName,logo:t.logo||t.logos?.[0]?.href,score:+x.score||0}};
- return{id:String(e.id),start:e.date,state:st.type?.state||'pre',done:!!st.type?.completed,off:/POSTPONED|CANCEL/i.test(st.type?.name||''),detail:st.type?.shortDetail||'',t:[side('away'),side('home')]}}
-async function loadBoard(d){const j=await get('scoreboard?dates='+d);const l=(j.events||[]).map(parseGame).filter(Boolean);l.forEach(g=>games[g.id]=g);boards[d]=l}
+ return{sp:s,id:String(e.id),start:e.date,state:st.type?.state||'pre',done:!!st.type?.completed,off:/POSTPONED|CANCEL/i.test(st.type?.name||''),detail:st.type?.shortDetail||'',t:[side('away'),side('home')]}}
+/* 'week' asks ESPN for its current NFL week */
+async function loadBoard(s,d){const j=await get(s,'scoreboard'+(d==='week'?'':'?dates='+d));const l=(j.events||[]).map(e=>parseGame(e,s)).filter(Boolean);l.forEach(g=>games[g.id]=g);boards[s+d]=l}
 
 /* box score -> {athleteId:{...stats}} */
-function parseSummary(j){const out={};
+function parseSummary(j,s){return s==='nba'?parseNBA(j):s==='nfl'?parseNFL(j):parseNHL(j)}
+const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return Number.isFinite(n)?n:null};
+function eachRow(j,fn){(j.boxscore?.players||[]).forEach(tm=>(tm.statistics||[]).forEach(gr=>(gr.athletes||[]).forEach(a=>{if(a.athlete&&(a.stats||[]).length)fn(tm,gr,a)})))}
+const person=(out,tm,at)=>out[at.id]||(out[at.id]={id:String(at.id),name:at.displayName,team:tm.team?.abbreviation,pos:at.position?.abbreviation||'',img:at.headshot?.href});
+const reader=(gr,a)=>{const keys=(gr.keys||[]).map(k=>String(k).toLowerCase()),labs=(gr.labels||gr.names||[]).map(k=>String(k).toUpperCase());
+ return(key,lab)=>{let i=keys.findIndex(k=>k===key||k.startsWith(key+'-'));if(i<0)i=labs.indexOf(lab);return i<0?null:num(a.stats[i])}};
+function parseNBA(j){const out={};eachRow(j,(tm,gr,a)=>{const o=person(out,tm,a.athlete),f=reader(gr,a);
+ Object.entries({pts:['points','PTS'],reb:['rebounds','REB'],ast:['assists','AST'],tpm:['threepointfieldgoalsmade','3PT'],stl:['steals','STL'],blk:['blocks','BLK'],to:['turnovers','TO']}).forEach(([k,[key,lab]])=>{const v=f(key,lab);if(v!=null)o[k]=v});
+ if(o.pts!=null&&o.reb!=null&&o.ast!=null)o.pra=o.pts+o.reb+o.ast});return out}
+function parseNFL(j){const out={};eachRow(j,(tm,gr,a)=>{const n=String(gr.name).toLowerCase(),o=person(out,tm,a.athlete),f=reader(gr,a);
+ /* a player in the box score with no line in a category has zero there */
+ if(!o.seen){o.seen=true;Object.assign(o,{payd:0,patd:0,ruyd:0,reyd:0,rec:0,td:0})}
+ if(n==='passing'){o.payd=f('passingyards','YDS');o.patd=f('passingtouchdowns','TD')}
+ if(n==='rushing'){o.ruyd=f('rushingyards','YDS');o.td+=f('rushingtouchdowns','TD')||0}
+ if(n==='receiving'){o.reyd=f('receivingyards','YDS');o.rec=f('receptions','REC');o.td+=f('receivingtouchdowns','TD')||0}});return out}
+function parseNHL(j){const out={};
  (j.boxscore?.players||[]).forEach(tm=>(tm.statistics||[]).forEach(gr=>{
   const keys=(gr.keys||[]).map(k=>String(k).toLowerCase()),labs=(gr.labels||gr.names||[]).map(k=>String(k).toUpperCase());
   (gr.athletes||[]).forEach(a=>{const at=a.athlete;if(!at||!(a.stats||[]).length)return;
@@ -119,25 +140,25 @@ function parseSummary(j){const out={};
   .forEach(p=>(p.participants||[]).forEach(x=>{if(/scor|assist/i.test(x.type||x.playerType||'')){const id=x.athlete?.id;if(id)pp[id]=(pp[id]||0)+1}}));
   Object.values(out).forEach(o=>{if(!o.goalie)o.ppp=pp[o.id]||0})}
  return out}
-async function loadSum(id){const j=await get('summary?event='+id);const c=j.header?.competitions?.[0];
- if(c){const g=parseGame({id,date:c.date,competitions:[{competitors:c.competitors}],status:c.status});if(g&&g.t[0].ab){const old=games[id];if(old)g.t.forEach((t,i)=>{t.name=t.name||old.t[i].name;t.logo=t.logo||old.t[i].logo});if(c.status?.type)games[id]=g}}
- sums[id]={p:parseSummary(j),final:games[id]?.done}}
-async function loadRoster(tid){if(rosters[tid])return;const j=await get('teams/'+tid+'/roster');
- rosters[tid]=(j.athletes||[]).flatMap(x=>x.items||[x]).map(a=>({id:String(a.id),name:a.displayName,pos:a.position?.abbreviation||'',img:a.headshot?.href,goalie:a.position?.abbreviation==='G'}))}
+async function loadSum(id,s){const j=await get(s,'summary?event='+id);const c=j.header?.competitions?.[0];
+ if(c){const g=parseGame({id,date:c.date,competitions:[{competitors:c.competitors}],status:c.status},s);if(g&&g.t[0].ab){const old=games[id];if(old)g.t.forEach((t,i)=>{t.name=t.name||old.t[i].name;t.logo=t.logo||old.t[i].logo});if(c.status?.type)games[id]=g}}
+ sums[id]={p:parseSummary(j,s),final:games[id]?.done}}
+async function loadRoster(s,tid){if(rosters[s+tid])return;const j=await get(s,'teams/'+tid+'/roster');
+ rosters[s+tid]=(j.athletes||[]).flatMap(x=>x.items||[x]).map(a=>({id:String(a.id),name:a.displayName,pos:a.position?.abbreviation||'',img:a.headshot?.href,goalie:a.position?.abbreviation==='G'}))}
 
 async function refresh(){if(busy){again=true;return}busy=true;
- try{await Promise.all([...new Set([date,day(0),day(1)])].map(loadBoard));
-  const need=new Set();const open=S.entries.filter(e=>e.status==='open').flatMap(e=>e.legs);
-  open.forEach(l=>{const g=games[l.gid];if((!g||g.state!=='pre')&&!sums[l.gid]?.final)need.add(l.gid)});
-  [...(boards[day(0)]||[]),...(boards[date]||[])].forEach(g=>{if(g.state==='in'||(g.id===openG&&g.state==='post'&&!sums[g.id]?.final))need.add(g.id)});
-  const res=await Promise.allSettled([...need].map(loadSum));
+ try{const cur=sp;await Promise.all([...new Set(cur==='nfl'?[date,'week']:[date,day(0),day(1)])].map(d=>loadBoard(cur,d)));
+  const need=new Map();const open=S.entries.filter(e=>e.status==='open').flatMap(e=>e.legs);
+  open.forEach(l=>{if(!sums[l.gid]?.final)need.set(l.gid,l.sp||'nhl')});
+  list().forEach(g=>{if(g.state==='in'||(g.id===openG&&g.state==='post'&&!sums[g.id]?.final))need.set(g.id,g.sp)});
+  const res=await Promise.allSettled([...need].map(([id,x])=>loadSum(id,x)));
   err=res.some(r=>r.status==='rejected')?'Some player stats did not load. Retrying.':'';
-  if(view==='picks'){const g=pickGame();if(g)await Promise.all(g.t.map(t=>loadRoster(t.id)))}
+  if(view==='picks'){const g=pickGame();if(g)await Promise.all(g.t.map(t=>loadRoster(g.sp,t.id)))}
   updated=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});settle()}
  catch(e){err='Could not load from ESPN ('+e.message+').'}
  busy=false;render();if(again){again=false;refresh()}}
 
-const val=(l)=>{const p=sums[l.gid]?.p[l.aid];if(!p)return l.last??null;if(l.k==='pts')return p.g==null||p.a==null?null:p.g+p.a;return p[l.k]??null};
+const val=(l)=>{const p=sums[l.gid]?.p[l.aid];if(!p)return l.last??null;if((l.sp||'nhl')==='nhl'&&l.k==='pts')return p.g==null||p.a==null?null:p.g+p.a;return p[l.k]??null};
 function legState(l){if(l.res&&l.locked)return{v:l.last,res:l.res,g:games[l.gid]};
  const g=games[l.gid],v=val(l);let res=null;
  if(g?.off)res='void';else if(v!=null&&v>l.line)res=l.dir==='H'?'hit':'miss';
@@ -151,25 +172,27 @@ function settle(){S.entries.filter(e=>e.status==='open').forEach(e=>{
  S.bal+=e.pay});save()}
 
 const img=(src,cls,alt)=>url(src)?`<img class="${cls}" src="${url(src)}" alt="${esc(alt)}">`:`<span class="${cls} ph">${esc(alt.split(' ').map(x=>x[0]).join('').slice(0,3))}</span>`;
-const clock=g=>g.state==='pre'&&!g.off?new Date(g.start).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):esc(g.detail);
+const clock=g=>g.state==='pre'&&!g.off?new Date(g.start).toLocaleString('en-US',{...(ymd(new Date(g.start))===day(0)?{}:{weekday:'short'}),hour:'numeric',minute:'2-digit'}):esc(g.detail);
 const pill=g=>`<span class="pill ${g.state==='in'?'live':''}">${g.off?'Postponed':g.state==='in'?'Live':g.state==='post'?'Final':'Upcoming'}</span>`;
 function gameCard(g,extra='',cls=''){return`<button class="card ${cls}" data-a="game" data-v="${g.id}" data-k="g${g.id}" style="text-align:left;width:100%">
  <div class="row between">${pill(g)}<span class="small mut">${clock(g)}</span></div>
  ${g.t.map(t=>`<div class="team">${img(t.logo,'logo-t',t.ab)}<span>${esc(t.name)}</span><span class="sc">${g.state==='pre'?'–':t.score}</span></div>`).join('')}${extra}</button>`}
 const wild=g=>g.t.some(t=>t.ab==='MIN');
-const heat=g=>{const d=Math.abs(g.t[0].score-g.t[1].score),tot=g.t[0].score+g.t[1].score;return(g.state==='in'?40+Math.max(0,3-d)*8+tot*3:g.state==='pre'?20:tot*2-d)+(wild(g)?14:0)};
-const why=g=>[wild(g)&&'Minnesota Wild game',g.state!=='pre'&&Math.abs(g.t[0].score-g.t[1].score)<=1&&'One-goal margin or tied',g.t[0].score+g.t[1].score>=6&&'High scoring'].filter(Boolean).join(' · ');
-const dates=()=>`<div class="row" data-k="dates"><div class="chips grow">${[-1,0,1].map(n=>`<button class="${date===day(n)?'on':''}" data-a="date" data-v="${day(n)}">${['Yesterday','Today','Tomorrow'][n+1]}</button>`).join('')}</div><input id="date" type="date" aria-label="Any date" style="width:140px" value="${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}"></div>`;
-const list=()=>boards[date]||[];
-const emptyDay=()=>`<div class="card mut">${boards[date]?'No NHL games on '+label(date)+'.':err?'Nothing loaded yet.':'Loading games…'}</div>`;
+const gap=g=>Math.abs(g.t[0].score-g.t[1].score),total=g=>g.t[0].score+g.t[1].score;
+const heat=g=>{const c=SPORTS[g.sp],d=gap(g)/c.close,tot=total(g)/c.high*6;return(g.state==='in'?40+Math.max(0,3-d)*8+tot*3:g.state==='pre'?20:tot*2-d)+(wild(g)?14:0)};
+const why=g=>{const c=SPORTS[g.sp];return[wild(g)&&'Minnesota '+c.wild+' game',g.state!=='pre'&&gap(g)<=c.close&&'Close or tied',total(g)>=c.high&&'High scoring'].filter(Boolean).join(' · ')};
+const dates=()=>`<div class="row" data-k="dates"><div class="chips grow">${(sp==='nfl'?[['week','This week'],[day(0),'Today'],[day(1),'Tomorrow']]:[[day(-1),'Yesterday'],[day(0),'Today'],[day(1),'Tomorrow']]).map(([v,n])=>`<button class="${date===v?'on':''}" data-a="date" data-v="${v}">${n}</button>`).join('')}</div><input id="date" type="date" aria-label="Any date" style="width:140px" value="${date==='week'?'':date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6)}"></div>`;
+const list=()=>boards[sp+date]||[];
+const when=()=>date==='week'?'this week':'on '+label(date);
+const emptyDay=()=>`<div class="card mut">${boards[sp+date]?'No '+SPORTS[sp].name+' games '+when()+'.':err?'Nothing loaded yet.':'Loading games…'}</div>`;
 
 function legRow(l){const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
  let pct=known?Math.min(100,x.v/need*100):0;if(x.res==='hit')pct=100;if(x.res==='miss'&&(!H||!x.v))pct=100;
  const cls=x.res==='void'?'':x.res||'';
  const where=g?`${g.t[0].ab} ${g.state==='pre'?'@':g.t[0].score+' –'} ${g.t[1].ab} ${g.state==='pre'?'':g.t[1].score} · ${clock(g)}`:esc(l.matchup+' · '+(l.when||''));
- return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${H?'▲ Higher':'▼ Lower'} <b>${l.line}</b> ${STATS[l.k]}</div><div class="small mut">${where}</div></div>
+ return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${H?'▲ Higher':'▼ Lower'} <b>${l.line}</b> ${SPORTS[l.sp||'nhl'].stats[l.k]}</div><div class="small mut">${where}</div></div>
  <div style="text-align:right"><div class="cur ${cls}">${known?x.v:'—'} / ${H?need:l.line}</div>${x.res?`<span class="pill ${x.res}">${{hit:'✓ Hit',miss:'✕ Miss',void:'Void'}[x.res]}</span>`:''}</div></div>
- <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${STATS[l.k]}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
+ <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${SPORTS[l.sp||'nhl'].stats[l.k]}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
 function entryCard(e){const hits=e.legs.filter(l=>legState(l).res==='hit').length;
  return`<div class="card" data-k="e${e.id}"><div class="row between"><b>${e.legs.length}-Pick · ${PAY[e.legs.length]}x</b><span class="pill ${e.status}">${e.status==='open'?hits+'/'+e.legs.length+' hit':e.status}</span></div>
  <div class="small mut">${e.date} · ${fmt(e.amt)} credits ${e.status==='win'?'· won':'to win'} ${fmt(e.amt*PAY[e.legs.length])}</div>${e.legs.map(legRow).join('')}</div>`}
@@ -177,20 +200,21 @@ const openLegs=()=>S.entries.filter(e=>e.status==='open').reverse();
 
 function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.find(wild),o=openLegs();
  return`${dates()}<h2>Best game to watch</h2>${best?gameCard(best,`<div class="small mut">${why(best)}</div>`,'hero'):emptyDay()}
- ${w&&w!==best?`<h2>Wild watch</h2>${gameCard(w)}`:''}${o.length?`<h2>Tracking now</h2>${entryCard(o[0])}`:'<button class="btn" data-a="nav" data-v="picks">Build an entry</button>'}
+ ${w&&w!==best?`<h2>${SPORTS[sp].wild} watch</h2>${gameCard(w)}`:''}${o.length?`<h2>Tracking now</h2>${entryCard(o[0])}`:'<button class="btn" data-a="nav" data-v="picks">Build an entry</button>'}
  ${l.length>1?`<h2>More matchups</h2>${l.slice(1).map(g=>gameCard(g,`<div class="small mut">${why(g)}</div>`)).join('')}`:''}`}
 const pickGame=()=>{const u=list().filter(g=>g.state==='pre'&&!g.off);return u.find(g=>g.id===gf)||u.find(wild)||u[0]};
 function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame();
- const people=g?g.t.flatMap(t=>(rosters[t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>p.goalie===(stat==='sv'||stat==='ga')&&p.name.toLowerCase().includes(q.toLowerCase())):[];
- return`${dates()}<div class="chips" data-k="st">${Object.entries(STATS).map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
+ const people=g?g.t.flatMap(t=>(rosters[g.sp+t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>eligible(p,stat)&&p.name.toLowerCase().includes(q.toLowerCase())):[];
+ return`${dates()}<div class="chips" data-k="st">${Object.entries(SPORTS[sp].stats).map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
  ${g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
  <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
  <div class="small mut">Starting lines are placeholders. Change them in the entry summary to match PrizePicks.</div>
- <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:DEF[stat]}</div><div class="small mut">${STATS[stat]}</div>
+ <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.sp===sp&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:SPORTS[sp].def[stat]}</div><div class="small mut">${SPORTS[sp].stats[stat]}</div>
  <div class="hl">${[['L','▼ Lower'],['H','▲ Higher']].map(([d,t])=>`<button class="${s?.dir===d?'on':''}" aria-pressed="${s?.dir===d}" data-a="sel" data-v="${p.id}" data-d="${d}">${t}</button>`).join('')}</div></div>`}).join('')||'<div class="card mut">Loading roster…</div>'}</div>`
- :`<div class="card">No games left to pick on ${label(date)}. Picks lock at puck drop.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`}`}
-function box(g){const s=sums[g.id];if(!s)return g.state==='pre'?'<div class="small mut">Player stats appear after puck drop.</div>':'<div class="small mut">Loading player stats…</div>';
- const c=v=>v??'—';return g.t.map(t=>{const p=Object.values(s.p).filter(x=>x.team===t.ab);return`<div style="overflow-x:auto;margin-top:10px"><table><tr><th>${esc(t.ab)}</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>BLK</th><th>PPP</th></tr>${p.filter(x=>!x.goalie).map(x=>`<tr><td>${esc(x.name)}</td><td>${c(x.g)}</td><td>${c(x.a)}</td><td><b>${x.g==null?'—':x.g+x.a}</b></td><td>${c(x.sog)}</td><td>${c(x.blk)}</td><td>${c(x.ppp)}</td></tr>`).join('')}</table>${p.filter(x=>x.goalie).map(x=>`<div class="small">🥅 ${esc(x.name)}: <b>${c(x.sv)}</b> saves, <b>${c(x.ga)}</b> goals against</div>`).join('')}</div>`}).join('')}
+ :`<div class="card">No games left to pick ${when()}. Picks lock at ${SPORTS[sp].start}.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`}`}
+function box(g){const s=sums[g.id];if(!s)return g.state==='pre'?'<div class="small mut">Player stats appear once the game starts.</div>':'<div class="small mut">Loading player stats…</div>';
+ const c=v=>v??'—';if(g.sp!=='nhl'){const cols=Object.entries(SPORTS[g.sp].stats);return g.t.map(t=>`<div style="overflow-x:auto;margin-top:10px"><table><tr><th>${esc(t.ab)}</th>${cols.map(([k,n])=>`<th title="${n}" style="padding-left:8px">${({payd:'PaYd',patd:'PaTD',ruyd:'RuYd',reyd:'ReYd',tpm:'3PM'})[k]||k.toUpperCase()}</th>`).join('')}</tr>${Object.values(s.p).filter(x=>x.team===t.ab).map(x=>`<tr><td style="white-space:nowrap">${esc(x.name)}</td>${cols.map(([k])=>`<td>${c(x[k])}</td>`).join('')}</tr>`).join('')}</table></div>`).join('')}
+ return g.t.map(t=>{const p=Object.values(s.p).filter(x=>x.team===t.ab);return`<div style="overflow-x:auto;margin-top:10px"><table><tr><th>${esc(t.ab)}</th><th>G</th><th>A</th><th>PTS</th><th>SOG</th><th>BLK</th><th>PPP</th></tr>${p.filter(x=>!x.goalie).map(x=>`<tr><td>${esc(x.name)}</td><td>${c(x.g)}</td><td>${c(x.a)}</td><td><b>${x.g==null?'—':x.g+x.a}</b></td><td>${c(x.sog)}</td><td>${c(x.blk)}</td><td>${c(x.ppp)}</td></tr>`).join('')}</table>${p.filter(x=>x.goalie).map(x=>`<div class="small">🥅 ${esc(x.name)}: <b>${c(x.sv)}</b> saves, <b>${c(x.ga)}</b> goals against</div>`).join('')}</div>`}).join('')}
 function vLive(){const l=list(),o=openLegs().flatMap(e=>e.legs);
  const sec=(h,st)=>{const a=l.filter(g=>g.state===st);return a.length?`<h2>${h}</h2>${a.map(g=>`<div class="stack" data-k="w${g.id}">${gameCard(g,openG===g.id?'':'<div class="small mut">Tap for player stats</div>')}${openG===g.id?`<div class="card">${box(g)}</div>`:''}</div>`).join('')}`:''};
  return`${dates()}${o.length?`<h2>My live picks</h2><div class="card">${o.map(legRow).join('')}</div>`:''}${l.length?sec('Live now','in')+sec('Upcoming','pre')+sec('Final','post'):emptyDay()}`}
@@ -200,13 +224,13 @@ function vEntries(){const a=S.entries.filter(e=>(e.status==='open')===(etab==='o
  return`${tiles()}<div class="chips"><button class="${etab==='open'?'on':''}" data-a="etab" data-v="open">Open picks</button><button class="${etab==='done'?'on':''}" data-a="etab" data-v="done">Completed</button></div>${a.map(entryCard).join('')||'<div class="card mut">Nothing here yet.</div>'}`}
 function vProfile(){return`<div class="card"><div class="small mut">Fake credit balance</div><div style="font:800 40px var(--disp);color:var(--neon)">${fmt(S.bal)} credits</div><div class="small mut">No deposits, no cash value.</div></div>${tiles()}
  <div class="card"><b>Entry history</b>${S.entries.length?`<table><tr><th>Date</th><th>Picks</th><th>Entry</th><th>Result</th></tr>${[...S.entries].reverse().map(e=>`<tr><td>${e.date}</td><td>${e.legs.length}</td><td>${fmt(e.amt)}</td><td>${e.status==='open'?'Open':(e.pay>e.amt?'+':'')+fmt(e.pay-e.amt)}</td></tr>`).join('')}</table>`:'<div class="small mut">No entries yet.</div>'}</div>
- <div class="card small mut">Scores, rosters, headshots, logos and stats load from ESPN's public web feed, which is unofficial and can change or lag. Lines are yours to set. Not affiliated with ESPN, PrizePicks or the NHL.</div><button class="btn ghost" data-a="reset">Reset credits and history</button>`}
+ <div class="card small mut">Scores, rosters, headshots, logos and stats load from ESPN's public web feed, which is unofficial and can change or lag. Lines are yours to set. Not affiliated with ESPN, PrizePicks, the NHL, NBA or NFL.</div><button class="btn ghost" data-a="reset">Reset credits and history</button>`}
 function slipUI(){const n=slip.length;if(!n)return'';const m=PAY[n];
  if(!sheet)return view==='picks'?`<div class="slipbar"><button class="btn" data-a="open">${n} pick${n>1?'s':''} · ${m?m+'x · Review entry':'add 1 more'}</button></div>`:'';
  const bad=!m?'Add at least 2 picks.':!(stake>=1)?'Enter at least 1 credit.':stake>S.bal?'Not enough credits.':'';
  return`<div class="shade" data-a="close"></div><div class="sheet" role="dialog" aria-label="Entry summary"><div class="row between"><h2>Entry summary</h2><button class="pill" data-a="close">Close</button></div>
- ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.dir==='H'?'▲ Higher':'▼ Lower'} ${STATS[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
- <div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><b>${l.line}</b><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div></div>`).join('')}
+ ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.dir==='H'?'▲ Higher':'▼ Lower'} ${SPORTS[l.sp].stats[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
+ <div class="row between" style="margin-top:6px"><span class="small mut">Line</span><span class="row"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="-1" aria-label="Lower line">−</button><input class="ln-in" data-ln="${i}" type="number" inputmode="decimal" step="0.5" min="0.5" aria-label="Line" value="${l.line}"><button class="btn ghost step" data-a="ln" data-v="${i}" data-d="1" aria-label="Raise line">+</button></span></div></div>`).join('')}
  <div class="leg"><div class="row between"><span>Multiplier (all must hit)</span><b style="color:var(--neon)">${m?m+'x':'–'}</b></div><label class="small mut" for="stake">Entry (fake credits)</label><input id="stake" type="number" min="1" value="${stake||''}">
  <div class="row between" style="margin-block:8px"><span>Potential payout</span><b>${m&&stake>0?fmt(stake*m):'–'} credits</b></div>${bad?`<div class="small" style="color:var(--amber)">${bad}</div>`:''}<button class="btn" data-a="place" ${bad?'disabled':''}>Place entry</button></div></div>`}
 const ICON={home:['Home','M3 11l9-8 9 8M5 10v10h14V10'],picks:['Picks','M12 5v14M5 12h14M4 4h16v16H4z'],live:['Live','M3 12h4l3-7 4 14 3-7h4'],entries:['My Entries','M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6'],profile:['Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6']};
@@ -222,19 +246,21 @@ function morph(a,b){const bc=[...b.childNodes];bc.forEach((n,i)=>{let o=a.childN
 function put(id,html){const el=document.getElementById(id),t=el.cloneNode(false);t.innerHTML=html;morph(el,t)}
 
 function render(){
- put('head',`<div class="top"><div class="logo">Puck<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
+ put('head',`<div class="top"><div class="logo">Puck<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
  put('main',{home:vHome,picks:vPicks,live:vLive,entries:vEntries,profile:vProfile}[view]());
  put('over',slipUI());
+ document.querySelectorAll('[data-ln]').forEach(i=>{if(i!==document.activeElement)i.value=slip[+i.dataset.ln].line});
  put('nav',Object.entries(ICON).map(([k,[t,d]])=>`<button class="${k===view?'on':''}" data-a="nav" data-v="${k}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${t}</button>`).join(''))}
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const{a,v,d}=b.dataset;let load=false;
- if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
+ if(a==='sport'){sp=v;stat=Object.keys(SPORTS[v].stats)[0];date=v==='nfl'?'week':day(0);gf=openG=null;q='';sheet=false;load=true}
+ else if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
  else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat')stat=v;else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
  else if(a==='game'){openG=view==='live'&&openG===v?null:v;view='live';load=true}
- else if(a==='sel'){const g=pickGame(),t=g.t.find(t=>(rosters[t.id]||[]).some(p=>p.id===v)),p=rosters[t.id].find(p=>p.id===v);
-  const i=slip.findIndex(x=>x.aid===v),c=slip[i];
+ else if(a==='sel'){const g=pickGame(),t=g.t.find(t=>(rosters[sp+t.id]||[]).some(p=>p.id===v)),p=rosters[sp+t.id].find(p=>p.id===v);
+  const i=slip.findIndex(x=>x.aid===v&&x.sp===sp),c=slip[i];
   if(c&&c.k===stat&&c.dir===d)slip.splice(i,1);
-  else{const l={gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:c&&c.k===stat?c.line:DEF[stat],matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(date),start:g.start};
+  else{const l={sp,gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:c&&c.k===stat?c.line:SPORTS[sp].def[stat],matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(day(0)===ymd(new Date(g.start))?day(0):ymd(new Date(g.start))),start:g.start};
    if(c)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}}
  else if(a==='open')sheet=true;else if(a==='close')sheet=false;
  else if(a==='rm'){slip.splice(+v,1);if(!slip.length)sheet=false}
@@ -246,7 +272,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  else if(a==='reset'){if(b.textContent.startsWith('Tap'))S={bal:1000,entries:[],n:0},save();else{b.textContent='Tap again to erase everything';return}}
  render();if(load)refresh()});
 document.addEventListener('input',e=>{if(e.target.id==='stake'){stake=Math.floor(+e.target.value);render()}if(e.target.id==='q'){q=e.target.value;render()}});
-document.addEventListener('change',e=>{if(e.target.id==='date'&&e.target.value){date=e.target.value.replace(/-/g,'');gf=openG=null;render();refresh()}});
+document.addEventListener('change',e=>{if(e.target.dataset.ln){const v=parseFloat(e.target.value);if(v>=.5)slip[+e.target.dataset.ln].line=v;e.target.blur();render();return}if(e.target.id==='date'&&e.target.value){date=e.target.value.replace(/-/g,'');gf=openG=null;render();refresh()}});
 setInterval(()=>{if(!document.hidden)refresh()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 render();refresh();
