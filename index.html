@@ -166,7 +166,6 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
  catch(e){forms[key]={failed:true}}
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
-const SUPERSTARS=['Connor McDavid','Leon Draisaitl','Nathan MacKinnon','Cale Makar','Nikita Kucherov','Auston Matthews','William Nylander','David Pastrnak','Kirill Kaprizov','Sidney Crosby','Alex Ovechkin','Jack Eichel','Mitch Marner','Mikko Rantanen','Jack Hughes','Quinn Hughes','Macklin Celebrini','Connor Bedard','Artemi Panarin','Matthew Tkachuk'];
 /* a line can be made easier, up to 2 steps; each step cuts the whole payout by 30% */
 const CUT=.7,MAXMOVES=2;
 const stepOf=l=>l.sp==='nba'&&(l.k==='pts'||l.k==='pra')?2:({payd:10,ruyd:5,reyd:5})[l.k]||1;
@@ -185,8 +184,8 @@ function celebrate(e){const box=document.createElement('div');box.className='par
 const lineRow=(l,i)=>`<div class="row between" style="margin-top:6px;flex-wrap:wrap"><span class="small">Line <b>${l.line}</b>${l.moves?` <span class="mut">(was ${l.base})</span>`:''}</span><span class="row">${l.moves?`<button class="pill" data-a="unease" data-v="${i}">Undo</button>`:''}<button class="pill" data-a="ease" data-v="${i}" ${canEase(l)?'':'disabled style="opacity:.4"'}>Easier · −30%</button></span></div>`;
 function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n<Math.min(3,f.games)||!p.cnt[k])return null;
  const avg=p.sum[k]/p.cnt[k];
- /* shots on goal: 2.5 for superstars, 2+ (1.5) for everyone else; only players averaging 2 or more, so Lower is not a free win */
- if(k==='sog')return avg<2?null:SUPERSTARS.includes(p.name)?2.5:1.5;
+ /* shots on goal: the half-point line nearest the recent average, never under 1.5 */
+ if(k==='sog')return avg<1?null:Math.max(1.5,Math.floor(avg)+.5);
  return avg<.4?null:Math.floor(avg)+.5}
 
 async function refresh(){if(busy){again=true;return}busy=true;
