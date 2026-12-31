@@ -88,11 +88,11 @@ img.ava,.ava{width:52px;height:52px;object-fit:cover;background:var(--card2)}.ph
 const ROOT='https://site.api.espn.com/apis/site/v2/sports/';
 const SPORTS={
  nhl:{name:'NHL',path:'hockey/nhl/',wild:'Wild',close:1,high:6,start:'puck drop',stats:{g:'Goals',a:'Assists',pts:'Points',sog:'Shots on Goal',blk:'Blocked Shots',sv:'Saves',ga:'Goals Against',ppp:'Power Play Points'},def:{g:.5,a:.5,pts:.5,sog:2.5,blk:1.5,sv:25.5,ga:2.5,ppp:.5}},
- nba:{name:'NBA',path:'basketball/nba/',wild:'Timberwolves',close:5,high:230,start:'tip-off',stats:{pts:'Points',reb:'Rebounds',ast:'Assists',pra:'Pts+Rebs+Asts',prq:'Pts+Rebs',pa:'Pts+Asts',ra:'Rebs+Asts',tpm:'3-Pointers Made',stl:'Steals',blk:'Blocks',bs:'Blks+Stls',to:'Turnovers'},def:{pts:14.5,reb:4.5,ast:3.5,pra:22.5,prq:24.5,pa:22.5,ra:9.5,tpm:1.5,stl:.5,blk:.5,bs:1.5,to:1.5}},
- nfl:{name:'NFL',path:'football/nfl/',wild:'Vikings',close:7,high:50,start:'kickoff',stats:{payd:'Pass Yards',patd:'Pass TDs',ruyd:'Rush Yards',reyd:'Receiving Yards',rec:'Receptions',td:'Rush+Rec TDs',att:'Pass Attempts',comp:'Completions',int:'Interceptions',rca:'Rush Attempts',rryd:'Rush+Rec Yards'},def:{payd:224.5,patd:1.5,ruyd:44.5,reyd:44.5,rec:3.5,td:.5,att:33.5,comp:21.5,int:.5,rca:14.5,rryd:60.5}}};
+ nba:{name:'NBA',path:'basketball/nba/',wild:'Timberwolves',close:5,high:230,start:'tip-off',stats:{pts:'Points',reb:'Rebounds',ast:'Assists',pra:'Pts+Rebs+Asts',prq:'Pts+Rebs',pa:'Pts+Asts',ra:'Rebs+Asts',tpm:'3-Pointers Made',stl:'Steals',blk:'Blocks',bs:'Blks+Stls',to:'Turnovers',fga:'FG Attempted',fgm:'FG Made',fg2a:'2-PT Attempted',fg2m:'2-PT Made',tpa:'3-PT Attempted',ftm:'Free Throws Made',fta:'Free Throws Attempted',oreb:'Offensive Rebounds',dreb:'Defensive Rebounds',pf:'Personal Fouls',dd:'Double-Double',td3:'Triple-Double',fan:'Fantasy Score'},def:{pts:14.5,reb:4.5,ast:3.5,pra:22.5,prq:24.5,pa:22.5,ra:9.5,tpm:1.5,stl:.5,blk:.5,bs:1.5,to:1.5,fga:9.5,fgm:8.5,fg2a:6.5,fg2m:5.5,tpa:3.5,ftm:2.5,fta:3.5,oreb:1.5,dreb:3.5,pf:2.5,dd:.5,td3:.5,fan:40.5}},
+ nfl:{name:'NFL',path:'football/nfl/',wild:'Vikings',close:7,high:50,start:'kickoff',stats:{payd:'Pass Yards',patd:'Pass TDs',ruyd:'Rush Yards',reyd:'Receiving Yards',rec:'Receptions',td:'Rush+Rec TDs',att:'Pass Attempts',comp:'Completions',int:'Interceptions',rca:'Rush Attempts',rryd:'Rush+Rec Yards',prys:'Pass+Rush Yds',tdall:'Pass+Rush+Rec TDs'},def:{payd:224.5,patd:1.5,ruyd:44.5,reyd:44.5,rec:3.5,td:.5,att:33.5,comp:21.5,int:.5,rca:14.5,rryd:60.5,prys:260.5,tdall:.5}}};
 const PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
 let sp='nhl';
-const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB']})[k].includes(p.pos);
+const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB'],prys:['QB'],tdall:['QB','RB','WR','TE','FB']})[k].includes(p.pos);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
@@ -123,7 +123,21 @@ const reader=(gr,a)=>{const keys=(gr.keys||[]).map(k=>String(k).toLowerCase()),l
 function parseNBA(j){const out={};eachRow(j,(tm,gr,a)=>{const o=person(out,tm,a.athlete),f=reader(gr,a);
  Object.entries({pts:['points','PTS'],reb:['rebounds','REB'],ast:['assists','AST'],tpm:['threepointfieldgoalsmade','3PT'],stl:['steals','STL'],blk:['blocks','BLK'],to:['turnovers','TO']}).forEach(([k,[key,lab]])=>{const v=f(key,lab);if(v!=null)o[k]=v});
  if(o.pts!=null&&o.reb!=null&&o.ast!=null)o.pra=o.pts+o.reb+o.ast;
-  if(o.pts!=null&&o.reb!=null)o.prq=o.pts+o.reb;if(o.pts!=null&&o.ast!=null)o.pa=o.pts+o.ast;if(o.reb!=null&&o.ast!=null)o.ra=o.reb+o.ast;if(o.blk!=null&&o.stl!=null)o.bs=o.blk+o.stl});return out}
+  if(o.pts!=null&&o.reb!=null)o.prq=o.pts+o.reb;if(o.pts!=null&&o.ast!=null)o.pa=o.pts+o.ast;if(o.reb!=null&&o.ast!=null)o.ra=o.reb+o.ast;if(o.blk!=null&&o.stl!=null)o.bs=o.blk+o.stl;
+  /* made-attempted pairs such as "5-12" under FG, 3PT and FT */
+  const labs=(gr.labels||gr.names||[]).map(k=>String(k).toUpperCase());
+  const pair=lab=>{const i=labs.indexOf(lab);const m=i<0?null:String(a.stats[i]||'').match(/(\d+)\D+(\d+)/);return m?[+m[1],+m[2]]:null};
+  const fg=pair('FG'),tp=pair('3PT'),ft=pair('FT');
+  if(fg){o.fgm=fg[0];o.fga=fg[1]}
+  if(tp){o.tpa=tp[1]}
+  if(fg&&tp){o.fg2m=fg[0]-tp[0];o.fg2a=fg[1]-tp[1]}
+  if(ft){o.ftm=ft[0];o.fta=ft[1]}
+  const oreb=f('offensiverebounds','OREB'),dreb=f('defensiverebounds','DREB'),pf=f('fouls','PF');
+  if(oreb!=null)o.oreb=oreb;if(dreb!=null)o.dreb=dreb;if(pf!=null)o.pf=pf;
+  if(o.pts!=null&&o.reb!=null&&o.ast!=null&&o.stl!=null&&o.blk!=null&&o.to!=null){
+   o.fan=o.pts+1.2*o.reb+1.5*o.ast+3*o.stl+3*o.blk-o.to;
+   const dd=[o.pts,o.reb,o.ast,o.stl,o.blk].filter(v=>v>=10).length;o.dd=dd>=2?1:0;o.td3=dd>=3?1:0}
+});return out}
 function parseNFL(j){const out={};eachRow(j,(tm,gr,a)=>{const n=String(gr.name).toLowerCase(),o=person(out,tm,a.athlete),f=reader(gr,a);
  /* a player in the box score with no line in a category has zero there */
  if(!o.seen){o.seen=true;Object.assign(o,{payd:0,patd:0,ruyd:0,reyd:0,rec:0,td:0,rca:0,int:0})}
@@ -131,7 +145,7 @@ function parseNFL(j){const out={};eachRow(j,(tm,gr,a)=>{const n=String(gr.name).
   const ki=(gr.keys||[]).findIndex(k=>/completionsattempts/i.test(String(k))),li=(gr.labels||gr.names||[]).findIndex(k=>/^C\/ATT$/i.test(String(k))),idx=ki>=0?ki:li;
   const m=idx>=0?String(a.stats[idx]||'').match(/(\d+)\D+(\d+)/):null;if(m){o.comp=+m[1];o.att=+m[2]}}
  if(n==='rushing'){o.ruyd=f('rushingyards','YDS');o.rca=f('rushingattempts','CAR');o.td+=f('rushingtouchdowns','TD')||0}
- if(n==='receiving'){o.reyd=f('receivingyards','YDS');o.rec=f('receptions','REC');o.td+=f('receivingtouchdowns','TD')||0}});Object.values(out).forEach(o=>{if(o.seen)o.rryd=(o.ruyd||0)+(o.reyd||0)});return out}
+ if(n==='receiving'){o.reyd=f('receivingyards','YDS');o.rec=f('receptions','REC');o.td+=f('receivingtouchdowns','TD')||0}});Object.values(out).forEach(o=>{if(o.seen){o.rryd=(o.ruyd||0)+(o.reyd||0);o.prys=(o.payd||0)+(o.ruyd||0);o.tdall=(o.patd||0)+(o.td||0)}});return out}
 function parseNHL(j){const out={};
  (j.boxscore?.players||[]).forEach(tm=>(tm.statistics||[]).forEach(gr=>{
   const keys=(gr.keys||[]).map(k=>String(k).toLowerCase()),labs=(gr.labels||gr.names||[]).map(k=>String(k).toUpperCase());
@@ -170,8 +184,8 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
 /* players can move a line either way; the payout stays the same */
-const STEP={pts:2,pra:2,prq:2,pa:2,payd:10,ruyd:5,reyd:5,rryd:5};
-const stepOf=l=>STEP[l.k]||1;
+const STEP={pts:2,pra:2,prq:2,pa:2,payd:10,ruyd:5,reyd:5,rryd:5,dd:0,td3:0,fan:4};
+const stepOf=l=>STEP[l.k]??1;
 const MAXSTEPS=2;
 const within=(l,n)=>n>=.5&&Math.abs(n-l.base)<=MAXSTEPS*stepOf(l)+1e-9;
 /* Safety Net (3+ picks): [all hit, one miss] */
