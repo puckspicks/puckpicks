@@ -345,7 +345,7 @@ function morph(a,b){const bc=[...b.childNodes];bc.forEach((n,i)=>{let o=a.childN
 function put(id,html){const el=document.getElementById(id),t=el.cloneNode(false);t.innerHTML=html;morph(el,t)}
 
 function render(){
- put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div><div class="bal">${fmt(S.bal)} credits</div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
+ put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div><div class="row"><button class="bal" data-a="reload" aria-label="Refresh app" title="Refresh">↻</button><div class="bal" style="white-space:nowrap">${fmt(S.bal)} credits</div></div></div><div class="chips" style="padding-bottom:8px">${Object.entries(SPORTS).map(([k,c])=>`<button class="${k===sp?'on':''}" data-a="sport" data-v="${k}">${c.name}</button>`).join('')}</div><div class="demo"><span>${err?esc(err):updated?'ESPN feed · updated '+updated:'Connecting to ESPN…'}</span></div>`);
  dailyBonus();
  $('nav').hidden=!S.user;
  if(!S.user){put('head',`<div class="top"><div class="logo">Clutch<b>Picks</b></div></div>`);put('main',vAuth());put('over','');return}
@@ -372,6 +372,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  else if(a==='ease'){const l=slip[+v];if(canEase(l)){l.line=nextLine(l);l.moves=(l.moves||0)+1}}
  else if(a==='unease'){const l=slip[+v];l.line=l.base;l.moves=0}
  else if(a==='play')playType=v;else if(a==='amt'){stake=+v;const i=$('#stake');if(i)i.value=v}
+ else if(a==='reload'){b.textContent='Refreshing…';location.replace(location.pathname+'?v='+Date.now());return}
  else if(a==='party'){b.closest('.party').remove();return}
  else if(a==='open')sheet=true;else if(a==='close')sheet=false;
  else if(a==='rm'){slip.splice(+v,1);if(!slip.length)sheet=false}
