@@ -166,8 +166,8 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
  catch(e){forms[key]={failed:true}}
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
-/* a line can be made easier, up to 2 steps; each step cuts the whole payout by 30% */
-const CUT=.7,MAXMOVES=2;
+/* a line can be made easier, up to 2 steps; each step cuts the whole payout by 10% */
+const CUT=.9,MAXMOVES=2;
 const stepOf=l=>l.sp==='nba'&&(l.k==='pts'||l.k==='pra')?2:({payd:10,ruyd:5,reyd:5})[l.k]||1;
 const nextLine=l=>l.line+(l.dir==='H'?-1:1)*stepOf(l);
 const canEase=l=>!l.taco&&(l.moves||0)<MAXMOVES&&nextLine(l)>=.5;
@@ -181,7 +181,7 @@ const slipSafe=()=>isSafe()?priced(SAFE[slip.length][1]):0;
 function celebrate(e){const box=document.createElement('div');box.className='party';box.setAttribute('role','dialog');box.setAttribute('aria-label','Entry paid');
  box.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;animation-delay:${Math.random()*1.2}s;background:${['#2cff77','#ffc44d','#fff','#4db8ff'][i%4]}"></i>`).join('')+`<div class="card hero"><div class="small mut">${e.status==='win'?'ALL PICKS HIT':'SAFETY NET PAID'}</div><div class="big">+${fmt(e.pay)}</div><div>credits on your ${e.legs.length}-Pick</div><button class="btn" data-a="party">Nice!</button></div>`;
  document.body.appendChild(box)}
-const lineRow=(l,i)=>`<div class="row between" style="margin-top:6px;flex-wrap:wrap"><span class="small">Line <b>${l.line}</b>${l.moves?` <span class="mut">(was ${l.base})</span>`:''}</span><span class="row">${l.moves?`<button class="pill" data-a="unease" data-v="${i}">Undo</button>`:''}<button class="pill" data-a="ease" data-v="${i}" ${canEase(l)?'':'disabled style="opacity:.4"'}>Easier · −30%</button></span></div>`;
+const lineRow=(l,i)=>`<div class="row between" style="margin-top:6px;flex-wrap:wrap"><span class="small">Line <b>${l.line}</b>${l.moves?` <span class="mut">(was ${l.base})</span>`:''}</span><span class="row">${l.moves?`<button class="pill" data-a="unease" data-v="${i}">Undo</button>`:''}<button class="pill" data-a="ease" data-v="${i}" ${canEase(l)?'':'disabled style="opacity:.4"'}>Easier · −10%</button></span></div>`;
 function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n<Math.min(3,f.games)||!p.cnt[k])return null;
  const avg=p.sum[k]/p.cnt[k];
  /* shots on goal: the half-point line nearest the recent average, never under 1.5 */
