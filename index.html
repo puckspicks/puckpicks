@@ -229,8 +229,8 @@ async function refresh(){if(busy){again=true;return}busy=true;
   list().forEach(g=>{if(g.state==='in'||(g.id===openG&&g.state==='post'&&!sums[g.id]?.final))need.set(g.id,g.sp)});
   const res=await Promise.allSettled([...need].map(([id,x])=>loadSum(id,x)));
   err=res.some(r=>r.status==='rejected')?'Some player stats did not load. Retrying.':'';
-  if(view==='picks'){const gs=list().filter(x=>x.state==='pre'&&!x.off);
-  if(!isGame(stat))await Promise.all(gs.flatMap(x=>x.t.map(t=>loadRoster(x.sp,t.id))));
+  if(view==='picks'){const gs=isGame(stat)?list().filter(x=>x.state==='pre'&&!x.off):[pickGame()].filter(Boolean);
+  if(!isGame(stat)&&gs[0])await Promise.all(gs[0].t.map(t=>loadRoster(gs[0].sp,t.id)));
   gs.forEach(x=>x.t.forEach(t=>loadForm(x.sp,t)))}
   updated=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});settle()}
  catch(e){err='Could not load from ESPN ('+e.message+').'}
@@ -323,11 +323,11 @@ function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.
  ${l.length>1?`<h2>More matchups</h2>${l.slice(1).map(g=>gameCard(g,`<div class="small mut">${why(g)}</div>`)).join('')}`:''}`}
 const pickGame=()=>{const u=list().filter(g=>g.state==='pre'&&!g.off);return u.find(g=>g.id===gf)||u.find(wild)||u[0]};
 function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame();
- const people=u.flatMap(x=>x.t.flatMap(t=>(rosters[x.sp+t.id]||[]).map(p=>({...p,t,opp:x.t.find(y=>y!==t)})))).filter(p=>eligible(p,stat)&&p.name.toLowerCase().includes(q.toLowerCase())).map(p=>({...p,line:lineOf(sp,p.t.id,p.id,stat)})).filter(p=>p.line!=null);
- const state=u.flatMap(x=>x.t.map(t=>forms[sp+t.id]));
+ const people=g?g.t.flatMap(t=>(rosters[g.sp+t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>eligible(p,stat)&&p.name.toLowerCase().includes(q.toLowerCase())).map(p=>({...p,line:lineOf(sp,p.t.id,p.id,stat)})).filter(p=>p.line!=null):[];
+ const state=g?g.t.map(t=>forms[sp+t.id]):[];
  const note=state.some(f=>f?.failed)?'Could not load recent games, so player lines are unavailable right now. Retrying.':state.some(f=>!f||f.loading)?'Working out lines from recent games…':'No player lines for this stat in this game.';
  return`${dates()}<div class="chips" data-k="st">${[...Object.entries(GAME),...Object.entries(SPORTS[sp].stats)].map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
- ${stat==='win'?winPicks(u):isGame(stat)?gamePicks(u):g?`
+ ${stat==='win'?winPicks(u):isGame(stat)?gamePicks(u):g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
  <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
  <div class="small mut">Lines come from each player’s last 5 games. You can move any line up or down in the entry summary. The payout stays the same.${isTaco()?' 🌮 Taco a line there too.':''}</div>
  <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.sp===sp&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}" style="--tc:${p.t.color||'#2b2f36'}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:p.line}</div><div class="small mut">${SPORTS[sp].stats[stat]}</div><div class="last5" title="Newest first">${(forms[sp+p.t.id]?.players?.[p.id]?.vals?.[stat]||[]).map(v=>`<span class="${v>(s?s.line:p.line)?'over':''}">${v}</span>`).join('')}</div>
@@ -411,7 +411,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  else if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
  else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat'){stat=v;load=true}else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
  else if(a==='game'){openG=view==='live'&&openG===v?null:v;view='live';load=true}
- else if(a==='sel'){const g=list().find(x=>x.state==='pre'&&x.t.some(t=>(rosters[x.sp+t.id]||[]).some(p=>p.id===v))),t=g.t.find(t=>(rosters[g.sp+t.id]||[]).some(p=>p.id===v)),p=rosters[g.sp+t.id].find(p=>p.id===v);
+ else if(a==='sel'){const g=pickGame(),t=g.t.find(t=>(rosters[sp+t.id]||[]).some(p=>p.id===v)),p=rosters[sp+t.id].find(p=>p.id===v);
   const i=slip.findIndex(x=>x.aid===v&&x.sp===sp),c=slip[i];
   if(c&&c.k===stat&&c.dir===d)slip.splice(i,1);
   else{const l={sp,gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:lineOf(sp,t.id,v,stat),base:lineOf(sp,t.id,v,stat),moves:0,matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(day(0)===ymd(new Date(g.start))?day(0):ymd(new Date(g.start))),start:g.start};
