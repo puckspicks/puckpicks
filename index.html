@@ -90,9 +90,13 @@ const SPORTS={
  nhl:{name:'NHL',path:'hockey/nhl/',wild:'Wild',close:1,high:6,start:'puck drop',stats:{g:'Goals',a:'Assists',pts:'Points',sog:'Shots on Goal',blk:'Blocked Shots',sv:'Saves',ga:'Goals Against',ppp:'Power Play Points'},def:{g:.5,a:.5,pts:.5,sog:2.5,blk:1.5,sv:25.5,ga:2.5,ppp:.5}},
  nba:{name:'NBA',path:'basketball/nba/',wild:'Timberwolves',close:5,high:230,start:'tip-off',stats:{pts:'Points',reb:'Rebounds',ast:'Assists',pra:'Pts+Rebs+Asts',prq:'Pts+Rebs',pa:'Pts+Asts',ra:'Rebs+Asts',tpm:'3-Pointers Made',stl:'Steals',blk:'Blocks',bs:'Blks+Stls',to:'Turnovers',fga:'FG Attempted',fgm:'FG Made',fg2a:'2-PT Attempted',fg2m:'2-PT Made',tpa:'3-PT Attempted',ftm:'Free Throws Made',fta:'Free Throws Attempted',oreb:'Offensive Rebounds',dreb:'Defensive Rebounds',pf:'Personal Fouls',dd:'Double-Double',td3:'Triple-Double',fan:'Fantasy Score'},def:{pts:14.5,reb:4.5,ast:3.5,pra:22.5,prq:24.5,pa:22.5,ra:9.5,tpm:1.5,stl:.5,blk:.5,bs:1.5,to:1.5,fga:9.5,fgm:8.5,fg2a:6.5,fg2m:5.5,tpa:3.5,ftm:2.5,fta:3.5,oreb:1.5,dreb:3.5,pf:2.5,dd:.5,td3:.5,fan:40.5}},
  nfl:{name:'NFL',path:'football/nfl/',wild:'Vikings',close:7,high:50,start:'kickoff',stats:{payd:'Pass Yards',patd:'Pass TDs',ruyd:'Rush Yards',reyd:'Receiving Yards',rec:'Receptions',td:'Rush+Rec TDs',att:'Pass Attempts',comp:'Completions',int:'Interceptions',rca:'Rush Attempts',rryd:'Rush+Rec Yards',prys:'Pass+Rush Yds',tdall:'Pass+Rush+Rec TDs'},def:{payd:224.5,patd:1.5,ruyd:44.5,reyd:44.5,rec:3.5,td:.5,att:33.5,comp:21.5,int:.5,rca:14.5,rryd:60.5,prys:260.5,tdall:.5}}};
+/* game-level picks: no player lines, settled from final scores */
+const GAME={win:'Game Winner',spr:'Spread',mg:'Win by 3+',tot:'Game total'};
+const isGame=k=>k==='win'||k==='spr'||k==='mg'||k==='tot',GK=k=>k==='spr'||k==='mg'||k==='tot';
+const labelOf=(s,k)=>GAME[k]||SPORTS[s].stats[k];
 const PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
 let sp='nhl';
-const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB'],prys:['QB'],tdall:['QB','RB','WR','TE','FB']})[k].includes(p.pos);
+const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB'],prys:['QB'],tdall:['QB','RB','WR','TE','FB']})[k]?.includes(p.pos);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
@@ -179,7 +183,8 @@ async function loadForm(s,t){const key=s+t.id;if(forms[key]&&!forms[key].failed)
   const players={};all.forEach(box=>Object.values(box).filter(p=>p.team===t.ab).forEach(p=>{const o=players[p.id]||(players[p.id]={name:p.name,n:0,sum:{},cnt:{},vals:{}});o.n++;
    const row=s==='nhl'&&p.g!=null&&p.a!=null?{...p,pts:p.g+p.a}:p;
    Object.keys(SPORTS[s].stats).forEach(k=>{if(typeof row[k]==='number'){o.sum[k]=(o.sum[k]||0)+row[k];o.cnt[k]=(o.cnt[k]||0)+1;(o.vals[k]||(o.vals[k]=[])).push(row[k])}})}));
-  forms[key]={games:past.length,players}}
+  const tg=past.map(e=>{const c=e.competitions?.[0],me=c?.competitors?.find(x=>String(x.team?.id)===String(t.id)),op=c?.competitors?.find(x=>x!==me);return me&&op?{m:(+me.score)-(+op.score),tot:(+me.score)+(+op.score)}:null}).filter(Boolean);
+  forms[key]={games:past.length,players,tg}}
  catch(e){forms[key]={failed:true}}
  render()}
 /* no line for players who rarely play or rarely record the stat: Lower would be a free win */
@@ -194,8 +199,9 @@ let playType='all';
 const isSafe=()=>playType==='safe'&&!!SAFE[slip.length];
 /* line changes never touch the payout; only Friday's boost does */
 const priced=base=>Math.round(base*boost()*100)/100;
-const slipMult=()=>priced(isSafe()?SAFE[slip.length][0]:PAY[slip.length]);
-const slipSafe=()=>isSafe()?priced(SAFE[slip.length][1]):0;
+const oddsOf=()=>slip.reduce((p,l)=>p*(l.odds||1),1);
+const slipMult=()=>Math.round(priced(isSafe()?SAFE[slip.length][0]:PAY[slip.length])*oddsOf()*100)/100;
+const slipSafe=()=>isSafe()?Math.round(priced(SAFE[slip.length][1])*oddsOf()*100)/100:0;
 function celebrate(e){const box=document.createElement('div');box.className='party';box.setAttribute('role','dialog');box.setAttribute('aria-label','Entry paid');
  box.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;animation-delay:${Math.random()*1.2}s;background:${['#2cff77','#ffc44d','#fff','#4db8ff'][i%4]}"></i>`).join('')+`<div class="card hero"><div class="small mut">${e.status==='win'?'ALL PICKS HIT':'SAFETY NET PAID'}</div><div class="big">+${fmt(e.pay)}</div><div>coins on your ${e.legs.length}-Pick</div><button class="btn" data-a="party">Nice!</button></div>`;
  document.body.appendChild(box)}
@@ -206,6 +212,16 @@ function lineOf(s,tid,pid,k){const f=forms[s+tid],p=f?.players?.[pid];if(!p||p.n
  if(k==='sog')return avg<1?null:Math.max(1.5,Math.floor(avg)+.5);
  return avg<.4?null:Math.floor(avg)+.5}
 
+const teamGames=(s,tid)=>forms[s+tid]?.tg||[];
+const avgOf=a=>a.reduce((x,y)=>x+y,0)/a.length;
+/* game lines work like player lines: the half point under the recent average; Win by 3+ is fixed */
+function gameLine(g,k,aid){if(k==='mg')return 2.5;
+ if(k==='tot'){const A=teamGames(g.sp,g.t[0].id),B=teamGames(g.sp,g.t[1].id);return A.length<3||B.length<3?null:Math.floor((avgOf(A.map(x=>x.tot))+avgOf(B.map(x=>x.tot)))/2)+.5}
+ const arr=teamGames(g.sp,aid);return arr.length<3?null:Math.floor(avgOf(arr.map(x=>x.m)))+.5}
+/* moneyline odds: a team that wins less of its recent games pays more, capped between 0.6x and 2x */
+const winProb=(s,tid)=>{const a=teamGames(s,tid),w=a.filter(x=>x.m>0).length;return(w+1)/(a.length+2)};
+const mlOdds=(s,tid)=>Math.min(2,Math.max(.6,Math.round(.5/winProb(s,tid)*100)/100));
+
 async function refresh(){if(busy){again=true;return}busy=true;
  try{const cur=sp;await Promise.all([...new Set(cur==='nfl'?[date,'week']:[date,day(0),day(1)])].map(d=>loadBoard(cur,d)));
   const need=new Map();const open=S.entries.filter(e=>e.status==='open').flatMap(e=>e.legs);
@@ -213,13 +229,19 @@ async function refresh(){if(busy){again=true;return}busy=true;
   list().forEach(g=>{if(g.state==='in'||(g.id===openG&&g.state==='post'&&!sums[g.id]?.final))need.set(g.id,g.sp)});
   const res=await Promise.allSettled([...need].map(([id,x])=>loadSum(id,x)));
   err=res.some(r=>r.status==='rejected')?'Some player stats did not load. Retrying.':'';
-  if(view==='picks'){const g=pickGame();if(g)await Promise.all(g.t.map(t=>loadRoster(g.sp,t.id)));g.t.forEach(t=>loadForm(g.sp,t))}
+  if(view==='picks'){const gs=isGame(stat)?list().filter(x=>x.state==='pre'&&!x.off):[pickGame()].filter(Boolean);
+  if(!isGame(stat)&&gs[0])await Promise.all(gs[0].t.map(t=>loadRoster(gs[0].sp,t.id)));
+  gs.forEach(x=>x.t.forEach(t=>loadForm(x.sp,t)))}
   updated=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});settle()}
  catch(e){err='Could not load from ESPN ('+e.message+').'}
  busy=false;render();if(again){again=false;refresh()}}
 
 const val=(l)=>{const p=sums[l.gid]?.p[l.aid];if(!p)return l.last??null;if((l.sp||'nhl')==='nhl'&&l.k==='pts')return p.g==null||p.a==null?null:p.g+p.a;return p[l.k]??null};
 function legState(l){if(l.res&&l.locked)return{v:l.last,res:l.res,g:games[l.gid]};
+ if(GK(l.k)){const g=games[l.gid];let res=null;
+  if(g?.off)res='void';else if(g?.done){const v=l.k==='tot'?g.t[0].score+g.t[1].score:(()=>{const me=g.t.find(t=>t.id===l.aid),op=g.t.find(t=>t.id!==l.aid);return me.score-op.score})();
+   res=v===l.line?'void':(v>l.line)===(l.dir==='H')?'hit':'miss'}
+  return{v:null,res,g}}
  if(l.k==='win'){const g=games[l.gid];let res=null;
   if(g?.off)res='void';else if(g?.done){const me=g.t.find(t=>t.id===l.aid),op=g.t.find(t=>t.id!==l.aid);
    res=me.winner?'hit':op.winner?'miss':me.score>op.score?'hit':me.score<op.score?'miss':'void'}
@@ -269,19 +291,30 @@ function freeze(){let changed=false;S.entries.forEach(e=>{if(e.mult==null){e.mul
 function dailyBonus(){if(!S.user||S.lastBonus>=day(0))return;S.lastBonus=day(0);S.bal+=500;save();toast('Daily bonus: +500 free coins')}
 const banner=()=>`<div class="card promo" data-k="promo"><b>${isTaco()?'🌮 Taco Tuesday':isFri()?'🔥 F*ck Friday':'Weekly promos'}</b><div class="small">${isTaco()?'Taco one player pick per entry: its line is cut in half. Higher only.':isFri()?'Every entry you place today pays 1.5x the normal multiplier.':'🌮 Tuesday: cut one line in half. 🔥 Friday: 1.5x payouts.'}</div></div>`;
 
-const legText=l=>l.k==='win'?l.name+' to win':(l.taco?'🌮 ':'')+l.name+' '+(l.dir==='H'?'Higher ':'Lower ')+l.line+' '+SPORTS[l.sp||'nhl'].stats[l.k];
+const gameText=l=>l.k==='tot'?(l.dir==='H'?'Over ':'Under ')+l.line+' total points · '+l.matchup:l.k==='mg'?l.name+(l.dir==='H'?' win by 3 or more':' do not win by 3 or more'):l.name+(l.dir==='H'?' win by more than ':' win by ')+l.line+(l.dir==='H'?'':' or less');
+const legText=l=>l.k==='win'?l.name+' to win':GK(l.k)?gameText(l):(l.taco?'🌮 ':'')+l.name+' '+(l.dir==='H'?'Higher ':'Lower ')+l.line+' '+labelOf(l.sp||'nhl',l.k);
 const historyList=()=>S.entries.length?[...S.entries].reverse().map(e=>`<div class="leg" data-k="h${e.id}"><div class="row between"><b>${esc(e.date)} · ${e.legs.length}-Pick · ${mult(e)}x</b><span class="pill ${e.status}">${e.status}</span></div><div class="small mut">Bet ${fmt(e.amt)}${e.status==='open'?'':' · paid '+fmt(e.pay)}</div>${e.legs.map(l=>`<div class="small">${esc(legText(l))}</div>`).join('')}</div>`).join(''):'<div class="small mut">No bets yet.</div>';
 
-function legRow(l){if(l.k==='win')return winRow(l);const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
+function gameLegRow(l){const x=legState(l),g=x.g,live=g&&g.state!=='pre';
+ return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(gameText(l))}</div><div class="small mut">${g?`${g.t[0].ab} ${live?g.t[0].score+' –':'@'} ${g.t[1].ab} ${live?g.t[1].score:''} · ${clock(g)}`:esc(l.matchup)}</div></div><div style="text-align:right">${x.res?`<span class="pill ${x.res}">${{hit:'✓ Hit',miss:'✕ Miss',void:'Void'}[x.res]}</span>`:`<span class="small mut">${live?'In progress':'Not started'}</span>`}</div></div></div>`}
+function legRow(l){if(l.k==='win')return winRow(l);if(GK(l.k))return gameLegRow(l);const x=legState(l),g=x.g,H=l.dir==='H',need=Math.floor(l.line)+1,known=x.v!=null;
  let pct=known?Math.min(100,x.v/need*100):0;if(x.res==='hit')pct=100;if(x.res==='miss'&&(!H||!x.v))pct=100;
  const cls=x.res==='void'?'':x.res||'';
  const where=g?`${g.t[0].ab} ${g.state==='pre'?'@':g.t[0].score+' –'} ${g.t[1].ab} ${g.state==='pre'?'':g.t[1].score} · ${clock(g)}`:esc(l.matchup+' · '+(l.when||''));
- return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${H?'▲ Higher':'▼ Lower'} <b>${l.line}</b> ${SPORTS[l.sp||'nhl'].stats[l.k]}</div><div class="small mut">${where}</div></div>
+ return`<div class="leg" data-k="l${l.gid}${l.aid}${l.k}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${H?'▲ Higher':'▼ Lower'} <b>${l.line}</b> ${labelOf(l.sp||'nhl',l.k)}</div><div class="small mut">${where}</div></div>
  <div style="text-align:right"><div class="cur ${cls}">${known?x.v:'—'} / ${H?need:l.line}</div>${x.res?`<span class="pill ${x.res}">${{hit:'✓ Hit',miss:'✕ Miss',void:'Void'}[x.res]}</span>`:''}</div></div>
- <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${SPORTS[l.sp||'nhl'].stats[l.k]}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
+ <div class="bar ${cls}" role="progressbar" aria-label="${esc(l.name)} ${labelOf(l.sp||'nhl',l.k)}" aria-valuenow="${known?x.v:0}" aria-valuemax="${need}"><span style="width:${pct}%"></span></div></div>`}
 function entryCard(e){const hits=e.legs.filter(l=>legState(l).res==='hit').length;
  return`<div class="card" data-k="e${e.id}"><div class="row between"><b>${e.legs.length}-Pick · ${mult(e)}x${e.safe?' · 🛟 '+e.safe+'x':''}${e.boost>1?' 🔥':''}</b><span class="pill ${e.status}">${e.status==='open'?hits+'/'+e.legs.length+' hit':e.status}</span></div>
  <div class="small mut">${e.date} · ${fmt(e.amt)} coins ${e.status==='win'?'· won '+fmt(e.pay):e.status==='partial'?'· Safety Net paid '+fmt(e.pay):e.status==='loss'?'· lost':e.status==='void'?'· refunded':'to win '+fmt(e.amt*mult(e))}</div>${e.legs.map(legRow).join('')}</div>`}
+/* Spread, Win by 3+ and Game total: one card per upcoming game */
+function gamePicks(u){if(!u.length)return`<div class="card">No games left to pick ${when()}.<button class="btn" style="margin-top:10px" data-a="date" data-v="${day(1)}">Show tomorrow</button></div>`;
+ return u.map(g=>{const on=(aid,d)=>slip.some(x=>x.gid===g.id&&x.k===stat&&x.aid===aid&&x.dir===d);
+  const row=(aid,name,text,yes,no)=>{const line=gameLine(g,stat,aid);return`<div class="row between" style="margin-top:8px;flex-wrap:wrap"><span><b>${esc(name)}</b> <span class="small">${line==null?'not enough recent games':esc(text(line))}</span></span>${line==null?'':`<span class="row">${[['H',yes],['L',no]].map(([d,t])=>`<button class="${on(aid,d)?'on':''}" aria-pressed="${on(aid,d)}" data-a="gsel" data-v="${g.id}" data-d="${aid}:${d}">${t}</button>`).join('')}</span>`}</div>`};
+  const rows=stat==='tot'?row('tot','Total points',l=>'Over or under '+l,'▲ Over','▼ Under')
+   :stat==='mg'?g.t.map(t=>row(t.id,t.name,()=>'wins by 3 or more','▲ Yes','▼ No')).join('')
+   :g.t.map(t=>row(t.id,t.name,l=>l>0?'wins by more than '+l:'does not lose by '+(-l+.5)+' or more','▲ Covers','▼ Not')).join('');
+  return`<div class="card" data-k="gp${g.id}"><div class="small mut">${g.t[0].ab} @ ${g.t[1].ab} · ${clock(g)}</div>${rows}</div>`}).join('')}
 const openLegs=()=>S.entries.filter(e=>e.status==='open').reverse();
 
 function vHome(){const l=[...list()].sort((a,b)=>heat(b)-heat(a)),best=l[0],w=l.find(wild),o=openLegs();
@@ -293,8 +326,8 @@ function vPicks(){const u=list().filter(g=>g.state==='pre'&&!g.off),g=pickGame()
  const people=g?g.t.flatMap(t=>(rosters[g.sp+t.id]||[]).map(p=>({...p,t,opp:g.t.find(x=>x!==t)}))).filter(p=>eligible(p,stat)&&p.name.toLowerCase().includes(q.toLowerCase())).map(p=>({...p,line:lineOf(sp,p.t.id,p.id,stat)})).filter(p=>p.line!=null):[];
  const state=g?g.t.map(t=>forms[sp+t.id]):[];
  const note=state.some(f=>f?.failed)?'Could not load recent games, so player lines are unavailable right now. Retrying.':state.some(f=>!f||f.loading)?'Working out lines from recent games…':'No player lines for this stat in this game.';
- return`${dates()}<div class="chips" data-k="st">${[['win','Game Winner'],...Object.entries(SPORTS[sp].stats)].map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
- ${stat==='win'?winPicks(u):g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
+ return`${dates()}<div class="chips" data-k="st">${[...Object.entries(GAME),...Object.entries(SPORTS[sp].stats)].map(([k,v])=>`<button class="${k===stat?'on':''}" data-a="stat" data-v="${k}">${v}</button>`).join('')}</div>
+ ${stat==='win'?winPicks(u):isGame(stat)?gamePicks(u):g?`<div class="chips" data-k="gm">${u.map(x=>`<button class="${x===g?'on':''}" data-a="gf" data-v="${x.id}">${x.t[0].ab} @ ${x.t[1].ab} · ${clock(x)}</button>`).join('')}</div>
  <input id="q" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
  <div class="small mut">Lines come from each player’s last 5 games. You can move any line up or down in the entry summary. The payout stays the same.${isTaco()?' 🌮 Taco a line there too.':''}</div>
  <div class="grid">${people.map(p=>{const s=slip.find(x=>x.aid===p.id&&x.sp===sp&&x.k===stat);return`<div class="prop ${s?'sel':''}" data-k="p${p.id}${stat}" style="--tc:${p.t.color||'#2b2f36'}">${img(p.img,'ava',p.name)}<div class="nm">${esc(p.name)}</div><div class="small mut">${p.t.ab} · ${p.pos} vs ${p.opp.ab}</div><div class="ln">${s?s.line:p.line}</div><div class="small mut">${SPORTS[sp].stats[stat]}</div><div class="last5" title="Newest first">${(forms[sp+p.t.id]?.players?.[p.id]?.vals?.[stat]||[]).map(v=>`<span class="${v>(s?s.line:p.line)?'over':''}">${v}</span>`).join('')}</div>
@@ -344,8 +377,8 @@ function slipUI(){const n=slip.length;if(!n)return'';const m=PAY[n]?slipMult():0
  if(!sheet)return view==='picks'?`<div class="slipbar"><button class="btn" data-a="open">${n} pick${n>1?'s':''} · ${m?m+'x · Review entry':'add 1 more'}</button></div>`:'';
  const bad=!m?'Add at least 2 picks.':!(stake>=1)?'Enter at least 1 coin.':stake>S.bal?'Not enough coins.':'';
  return`<div class="shade" data-a="close"></div><div class="sheet" role="dialog" aria-label="Entry summary"><div class="row between"><h2>Entry summary</h2><button class="pill" data-a="close">Close</button></div>
- ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.k==='win'?'To win':(l.dir==='H'?'▲ Higher ':'▼ Lower ')+SPORTS[l.sp].stats[l.k]}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
- ${l.k==='win'?'':l.taco?`<div class="row between" style="margin-top:6px"><span class="small">🌮 Taco line <b>${l.line}</b> (was ${l.was.line})</span><button class="pill" data-a="taco" data-v="${i}">Undo</button></div>`:`${isTaco()&&l.line>.5&&!l.moves&&!slip.some(x=>x.taco)?`<button class="btn ghost" style="margin-top:6px" data-a="taco" data-v="${i}">🌮 Taco this line</button>`:''}${lineRow(l,i)}`}</div>`).join('')}
+ ${slip.map((l,i)=>`<div class="leg" data-k="s${l.aid}"><div class="row">${img(l.img,'ava',l.name)}<div class="grow"><div class="nm">${esc(l.name)}</div><div class="small">${l.k==='win'?'To win'+(l.odds&&l.odds!==1?' · '+l.odds+'x odds':''):GK(l.k)?esc(gameText(l)):(l.dir==='H'?'▲ Higher ':'▼ Lower ')+labelOf(l.sp,l.k)}</div><div class="small mut">${esc(l.matchup)}</div></div><button class="pill" data-a="rm" data-v="${i}">Remove</button></div>
+ ${l.k==='win'||GK(l.k)?'':l.taco?`<div class="row between" style="margin-top:6px"><span class="small">🌮 Taco line <b>${l.line}</b> (was ${l.was.line})</span><button class="pill" data-a="taco" data-v="${i}">Undo</button></div>`:`${isTaco()&&l.line>.5&&!l.moves&&!slip.some(x=>x.taco)?`<button class="btn ghost" style="margin-top:6px" data-a="taco" data-v="${i}">🌮 Taco this line</button>`:''}${lineRow(l,i)}`}</div>`).join('')}
  <div class="leg"><div class="seg">${[['all','All or Nothing'],['safe','Safety Net 🛟']].map(([v,t])=>`<button class="${(isSafe()?'safe':'all')===v?'on':''}" data-a="play" data-v="${v}" ${v==='safe'&&!SAFE[n]?'disabled':''}>${t}</button>`).join('')}</div>
  <div class="small mut">${isSafe()?`Miss one pick and still get ${slipSafe()}x.`:SAFE[n]?'Every pick has to hit.':'Safety Net needs 3 or more picks.'}</div><div class="row between"><span>Multiplier (all hit)</span><b style="color:var(--neon)">${m?m+'x'+(isFri()?' 🔥 F*ck Friday':''):'–'}</b></div><label class="small mut" for="stake">Entry (fake coins)</label><input id="stake" type="number" min="1" value="${stake||''}">
  <div class="quick">${[5,10,20,50].map(v=>`<button class="${stake===v?'on':''}" data-a="amt" data-v="${v}">${v}</button>`).join('')}<button data-a="amt" data-v="${Math.floor(S.bal)}">Max</button></div>
@@ -376,7 +409,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  if(a==='sport'){sp=v;stat=Object.keys(SPORTS[v].stats)[0];date=v==='nfl'?'week':day(0);gf=openG=null;q='';sheet=false;load=true}
  else if(a==='taco'){const l=slip[+v];if(l.taco){Object.assign(l,l.was);delete l.was;l.taco=false}else if(isTaco()&&!slip.some(x=>x.taco)){l.was={line:l.line,dir:l.dir};l.taco=true;l.dir='H';l.line=Math.max(.5,Math.floor(l.line/2)+.5)}}
  else if(a==='nav'){view=v;sheet=false;scrollTo(0,0);load=true}
- else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat')stat=v;else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
+ else if(a==='date'){date=v;gf=openG=null;load=true}else if(a==='stat'){stat=v;load=true}else if(a==='gf'){gf=v;q='';load=true}else if(a==='etab')etab=v;
  else if(a==='game'){openG=view==='live'&&openG===v?null:v;view='live';load=true}
  else if(a==='sel'){const g=pickGame(),t=g.t.find(t=>(rosters[sp+t.id]||[]).some(p=>p.id===v)),p=rosters[sp+t.id].find(p=>p.id===v);
   const i=slip.findIndex(x=>x.aid===v&&x.sp===sp),c=slip[i];
@@ -384,8 +417,14 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
   else{const l={sp,gid:g.id,aid:v,name:p.name,img:p.img,k:stat,dir:d,line:lineOf(sp,t.id,v,stat),base:lineOf(sp,t.id,v,stat),moves:0,matchup:g.t[0].ab+' @ '+g.t[1].ab+' · '+label(day(0)===ymd(new Date(g.start))?day(0):ymd(new Date(g.start))),start:g.start};
    if(c)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}}
  else if(a==='win'){const g=games[v],t=g.t.find(t=>t.id===d),i=slip.findIndex(x=>x.k==='win'&&x.gid===v);
-  const l={sp:g.sp,gid:v,aid:t.id,name:t.name,img:t.logo,k:'win',matchup:g.t[0].ab+' @ '+g.t[1].ab,start:g.start};
+  const l={sp:g.sp,gid:v,aid:t.id,name:t.name,img:t.logo,k:'win',odds:mlOdds(g.sp,t.id),matchup:g.t[0].ab+' @ '+g.t[1].ab,start:g.start};
   if(i>=0&&slip[i].aid===d)slip.splice(i,1);else if(i>=0)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}
+ else if(a==='gsel'){const g=games[v],[aid,dir]=d.split(':'),i=slip.findIndex(x=>x.gid===g.id&&x.k===stat&&x.aid===aid);
+  if(i>=0&&slip[i].dir===dir)slip.splice(i,1);
+  else if(gameLine(g,stat,aid)!=null){const tm=aid==='tot'?null:g.t.find(t=>t.id===aid);
+   const line=gameLine(g,stat,aid);
+   const l={sp:g.sp,gid:g.id,aid,name:tm?tm.name:'Total points',img:tm?tm.logo:'',k:stat,dir,line,base:line,moves:0,matchup:g.t[0].ab+' @ '+g.t[1].ab,start:g.start,odds:1};
+   if(i>=0)slip[i]=l;else if(slip.length<6)slip.push(l);else toast('6 picks is the maximum')}}
  else if(a==='mode'){mode=mode==='new'?'in':'new';formErr=''}else if(a==='out')signOut();
  else if(a==='ease'){const l=slip[+v],n=Math.round((l.line+ +d*stepOf(l))*10)/10;if(!l.taco&&within(l,n)){l.line=n;l.moves=n===l.base?0:1}}
  else if(a==='unease'){const l=slip[+v];l.line=l.base;l.moves=0}
