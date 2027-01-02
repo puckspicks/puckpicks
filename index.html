@@ -94,9 +94,11 @@ const SPORTS={
 const GAME={win:'Game Winner',spr:'Spread',mg:'Win by 3+',tot:'Game total'};
 const isGame=k=>k==='win'||k==='spr'||k==='mg'||k==='tot',GK=k=>k==='spr'||k==='mg'||k==='tot';
 const labelOf=(s,k)=>GAME[k]||SPORTS[s].stats[k];
+/* WNBA uses the same box score and stats as the NBA; Minnesota's team is the Lynx */
+SPORTS.wnba={...SPORTS.nba,name:'WNBA',path:'basketball/wnba/',wild:'Lynx',high:170};
 const PAY={2:3,3:5,4:10,5:20,6:37.5},KEY='puckpicks-espn-v1';
 let sp='nhl';
-const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):sp==='nba'?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB'],prys:['QB'],tdall:['QB','RB','WR','TE','FB']})[k]?.includes(p.pos);
+const eligible=(p,k)=>sp==='nhl'?p.goalie===(k==='sv'||k==='ga'):(sp==='nba'||sp==='wnba')?true:({payd:['QB'],patd:['QB'],att:['QB'],comp:['QB'],int:['QB'],ruyd:['QB','RB','FB'],rca:['QB','RB','FB'],reyd:['WR','TE','RB'],rec:['WR','TE','RB'],rryd:['RB','WR','TE','FB'],td:['QB','RB','WR','TE','FB'],prys:['QB'],tdall:['QB','RB','WR','TE','FB']})[k]?.includes(p.pos);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
@@ -118,7 +120,7 @@ function parseGame(e,s){const c=e.competitions?.[0];if(!c)return null;const st=e
 async function loadBoard(s,d){const j=await get(s,'scoreboard'+(d==='week'?'':'?dates='+d));const l=(j.events||[]).map(e=>parseGame(e,s)).filter(Boolean);l.forEach(g=>games[g.id]=g);boards[s+d]=l}
 
 /* box score -> {athleteId:{...stats}} */
-function parseSummary(j,s){return s==='nba'?parseNBA(j):s==='nfl'?parseNFL(j):parseNHL(j)}
+function parseSummary(j,s){return(s==='nba'||s==='wnba')?parseNBA(j):s==='nfl'?parseNFL(j):parseNHL(j)}
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,''));return Number.isFinite(n)?n:null};
 function eachRow(j,fn){(j.boxscore?.players||[]).forEach(tm=>(tm.statistics||[]).forEach(gr=>(gr.athletes||[]).forEach(a=>{if(a.athlete&&(a.stats||[]).length)fn(tm,gr,a)})))}
 const person=(out,tm,at)=>out[at.id]||(out[at.id]={id:String(at.id),name:at.displayName,team:tm.team?.abbreviation,pos:at.position?.abbreviation||'',img:at.headshot?.href});
